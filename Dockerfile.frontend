@@ -1,0 +1,48 @@
+# ==============================================================================
+# TableTell Frontend — Multi-Stage Next.js Standalone Build (Node 20 Alpine)
+# Targets ./frontend (Next.js App Router with output: "standalone")
+# ==============================================================================
+
+# Stage 1: Install dependencies
+FROM node:20-alpine AS deps
+WORKDIR /app
+
+RUN apk add --no-cache libc6-compat
+
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+
+# Stage 2: Build Next.js standalone bundle
+FROM node:20-alpine AS builder
+WORKDIR /app
+
+COPY --from=deps /app/node_modules ./node_modules
+COPY frontend/ ./
+
+ARG NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=""
+ARG BACKEND_URL="http://backend:8000"
+
+ENV NEXT_TELEMETRY_DISABLED=1 \
+    NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=$NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY \
+    BACKEND_URL=$BACKEND_URL
+
+RUN npm run build
+
+# Stage 3: Minimal production runtime (non-root node user)
+FROM node:20-alpine AS runner
+WORKDIR /app
+
+ENV NODE_ENV=production \
+    NEXT_TELEMETRY_DISABLED=1 \
+    PORT=3000 \
+    HOSTNAME=0.0.0.0
+
+COPY --from=builder --chown=node:node /app/public ./public
+COPY --from=builder --chown=node:node /app/.next/standalone ./
+COPY --from=builder --chown=node:node /app/.next/static ./.next/static
+
+USER node
+
+EXPOSE 3000
+
+CMD ["node", "server.js"]

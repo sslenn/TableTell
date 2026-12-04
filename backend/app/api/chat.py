@@ -5,6 +5,7 @@ API endpoints for LangGraph Agent Chat (Synchronous and SSE Streaming).
 import json
 import asyncio
 import logging
+from typing import Any
 from fastapi import APIRouter, HTTPException, Request, Depends
 from sse_starlette.sse import EventSourceResponse
 from app.agent.graph import tabletell_agent
@@ -125,18 +126,47 @@ async def chat_stream_endpoint(
             "event": "status",
             "data": json.dumps({"step": "planning", "message": "Analyzing schema & generating DuckDB SQL..."})
         }
-        await asyncio.sleep(0.05)
+
+        loop = asyncio.get_running_loop()
+        queue: asyncio.Queue[tuple[str, Any]] = asyncio.Queue()
+        cancel_flag = {"cancelled": False}
+
+        def _run_agent_stream():
+            try:
+                for step_state in tabletell_agent.stream(initial_state):
+                    if cancel_flag["cancelled"]:
+                        return
+                    loop.call_soon_threadsafe(queue.put_nowait, ("step", step_state))
+                loop.call_soon_threadsafe(queue.put_nowait, ("done", None))
+            except Exception as exc:
+                loop.call_soon_threadsafe(queue.put_nowait, ("error", exc))
+
+        worker_future = loop.run_in_executor(None, _run_agent_stream)
 
         try:
-            final_state = initial_state
-            for step_state in tabletell_agent.stream(initial_state):
+            final_state = dict(initial_state)
+            while True:
                 if await request.is_disconnected():
-                    logger.info("Client aborted connection during LangGraph agent execution; halting.")
+                    cancel_flag["cancelled"] = True
+                    logger.info("Client aborted connection during LangGraph execution; halting.")
                     return
 
+                try:
+                    kind, item = await asyncio.wait_for(queue.get(), timeout=8.0)
+                except asyncio.TimeoutError:
+                    # Keepalive heartbeat prevents reverse-proxy / browser SSE timeouts
+                    yield {"event": "ping", "data": json.dumps({"status": "working"})}
+                    continue
+
+                if kind == "done":
+                    break
+                if kind == "error":
+                    raise item
+
+                step_state = item
                 for node_name, node_output in step_state.items():
                     if await request.is_disconnected():
-                        logger.info("Client aborted connection during node yield; halting.")
+                        cancel_flag["cancelled"] = True
                         return
 
                     if node_name == "generate_sql":
@@ -160,14 +190,7 @@ async def chat_stream_endpoint(
                         }
                     final_state = {**final_state, **node_output}
 
-                if await request.is_disconnected():
-                    logger.info("Client aborted connection; skipping subsequent steps.")
-                    return
-
-                await asyncio.sleep(0.03)
-
             if await request.is_disconnected():
-                logger.info("Client aborted connection before final payload; exiting.")
                 return
 
             exec_res = final_state.get("execution_result") or {}
@@ -194,13 +217,19 @@ async def chat_stream_endpoint(
                 "data": json.dumps(payload, default=str)
             }
         except asyncio.CancelledError:
+            cancel_flag["cancelled"] = True
             logger.info("SSE streaming connection cancelled by client.")
             return
         except Exception as e:
+            cancel_flag["cancelled"] = True
             if not await request.is_disconnected():
                 yield {
                     "event": "error",
                     "data": json.dumps({"error": str(e)}, default=str)
                 }
+        finally:
+            cancel_flag["cancelled"] = True
+            if not worker_future.done():
+                worker_future.cancel()
 
     return EventSourceResponse(event_generator())

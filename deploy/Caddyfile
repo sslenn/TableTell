@@ -1,5 +1,6 @@
 # ==============================================================================
 # Caddy Configuration for TableTell on VPS (Automatic HTTPS via Let's Encrypt)
+# Routes /api/* to FastAPI (:8000) and all UI traffic to Next.js (:3000)
 # Place in /etc/caddy/Caddyfile and run `sudo systemctl reload caddy`
 # ==============================================================================
 
@@ -17,14 +18,21 @@ your-domain.com {
         -Server
     }
 
-    # Allow dataset uploads up to 25MB (matches settings.MAX_UPLOAD_SIZE_MB)
+    # Allow dataset uploads up to 100MB (matches settings.MAX_UPLOAD_SIZE_MB)
     request_body {
-        max_size 25MB
+        max_size 100MB
     }
 
-    # Proxy traffic to TableTell container or systemd service
-    reverse_proxy 127.0.0.1:8000 {
-        # flush_interval -1 disables buffering for real-time SSE query streaming
-        flush_interval -1
+    # FastAPI backend + unbuffered SSE streaming (/api/chat/stream)
+    handle /api/* {
+        reverse_proxy 127.0.0.1:8000 {
+            # flush_interval -1 disables buffering for real-time SSE query streaming
+            flush_interval -1
+        }
+    }
+
+    # Next.js standalone frontend
+    handle {
+        reverse_proxy 127.0.0.1:3000
     }
 }

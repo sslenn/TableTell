@@ -10,16 +10,16 @@ TableTell utilizes a high-performance **hybrid embedded architecture**:
 - **In-Process Analytical Engine**: DuckDB executes vectorized columnar queries directly against Parquet files stored in `data_lake/`.
 - **Relational Metadata Store**: SQLite (`tabletell_metadata.db`) stores dataset catalogs, audit trails, and execution run histories.
 - **Agent Workflow Engine**: LangGraph orchestrates SQL generation, execution, self-healing, and Plotly visualization.
-- **Frontend SPA**: React 19 + Vite compiled into static assets served with client-side routing.
+- **Frontend App**: Next.js (App Router, `output: "standalone"`) serving the UI on port `3000` and proxying `/api/*` requests to the FastAPI backend on port `8000`.
 
 > [!TIP]
 > A VPS with high-speed SSD/NVMe storage is the **optimal environment** for TableTell. Because DuckDB and Parquet leverage zero-copy local disk reads, queries on a VPS execute in sub-milliseconds without network serialization overhead.
 
 ---
 
-## 🚀 Option 1: Docker Compose Deployment (Recommended)
+## 🚀 Option 1: Docker Compose Deployment (Self-Hosted 2-Service Stack)
 
-This is the fastest, cleanest, and most reliable method to deploy TableTell.
+This is the fastest and cleanest way to self-host both the Next.js frontend (`frontend`, port `3000`) and the FastAPI + DuckDB backend (`backend`, port `8000`) together.
 
 ### 1. Prerequisites on VPS
 Ensure Docker and Docker Compose are installed:
@@ -34,31 +34,63 @@ sudo systemctl enable --now docker
 git clone <your-repository-url> /opt/tabletell
 cd /opt/tabletell
 
-# Copy production environment template
-cp deploy/.env.production.example .env
-
-# Edit .env and set your Google Gemini API key
+# Create root .env for Docker Compose
 nano .env
 ```
 
-Ensure `.env` contains:
+Required / recommended variables in `.env`:
 ```ini
+# AI Provider (set at least one)
 GEMINI_API_KEY=your_gemini_api_key_here
+AI_API_KEY=
+GOOGLE_API_KEY=
+
+# Backend runtime
 ENVIRONMENT=production
-PORT=8000
+CORS_ORIGINS=https://your-domain.com,http://localhost:3000
+
+# Optional Clerk Authentication (leave empty for local/private dev bypass)
+NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_live_...
+CLERK_SECRET_KEY=sk_live_...
 ```
 
 ### 3. Launch with Docker Compose
 ```bash
-# Build frontend, package Python 3.13 backend, and start container
+# Build both frontend (Next.js standalone) and backend (Python 3.13 + DuckDB)
 docker compose up -d --build
 
-# Verify container is running and healthy
+# Verify both services are running and backend is healthy
 docker compose ps
 docker compose logs -f
 ```
 
-The container automatically mounts `./data_lake:/app/backend/data_lake` on the host, ensuring **all uploaded datasets, parquet conversions, and SQLite audit histories persist across container rebuilds**.
+- `backend` mounts `./data_lake:/app/backend/data_lake` on the host so all uploaded datasets, Parquet files, and SQLite audit histories persist across rebuilds.
+- `frontend` waits for `backend` (`service_healthy` via `/api/health`) and proxies `/api/*` to `BACKEND_URL=http://backend:8000`.
+
+---
+
+## ☁️ Option 2: Vercel (Frontend) + Docker / VPS (FastAPI Backend)
+
+Deploy the Next.js UI on **Vercel** for global edge delivery while running the stateful FastAPI + DuckDB engine on a VPS (Coolify, Docker, Railway, or Fly.io):
+
+### 1. Deploy the FastAPI Backend on VPS / Docker
+Build and run `Dockerfile` on port `8000` with persistent `./data_lake:/app/backend/data_lake`, and expose it behind HTTPS (e.g. `https://api.your-domain.com`). Set:
+```ini
+GEMINI_API_KEY=your_gemini_api_key_here
+ENVIRONMENT=production
+CORS_ORIGINS=https://your-app.vercel.app,https://your-domain.com
+CLERK_PUBLISHABLE_KEY=pk_live_...
+CLERK_SECRET_KEY=sk_live_...
+```
+Verify `https://api.your-domain.com/api/health` returns `{"status": "healthy", ...}`.
+
+### 2. Deploy the Next.js Frontend on Vercel
+1. Import the repository in Vercel and set **Root Directory** to `frontend`.
+2. Add the following **Environment Variables** in Vercel Project Settings:
+   - `BACKEND_URL` = `https://api.your-domain.com` (used by Next.js `/api/:path*` rewrites)
+   - `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` = `pk_live_...` (optional; enables Clerk UI & middleware)
+   - `CLERK_SECRET_KEY` = `sk_live_...` (optional; required when Clerk is enabled)
+3. Deploy — Vercel builds the Next.js App Router bundle and forwards API + SSE requests to `BACKEND_URL`.
 
 ---
 
@@ -178,7 +210,7 @@ Example response:
 
 ---
 
-## 🛠 Option 2: Bare-Metal Host Deployment (Systemd)
+## 🛠 Option 3: Bare-Metal Host Deployment (Systemd)
 
 If your engineer prefers running Python directly without Docker:
 

@@ -6,9 +6,12 @@ Supports Gemini AI and OpenAI-compatible endpoints with schema-aware offline fal
 import os
 import re
 import json
+import logging
 import httpx
 from typing import Dict, Any, List, Optional
 from app.core.config import settings
+
+logger = logging.getLogger("tabletell.sql_generator")
 
 # Optional Google GenAI SDK
 HAS_GENAI = False
@@ -95,7 +98,7 @@ class UniversalModelService:
             "Content-Type": "application/json"
         }
         last_err: Optional[Exception] = None
-        with httpx.Client(timeout=45.0) as client:
+        with httpx.Client(timeout=18.0) as client:
             for candidate in self._candidate_models(model):
                 try:
                     payload = self._build_payload(candidate, contents, config, stream=False)
@@ -105,6 +108,12 @@ class UniversalModelService:
                     text = data["choices"][0]["message"].get("content", "")
                     if text:
                         return UniversalResponse(text)
+                except httpx.HTTPStatusError as err:
+                    last_err = err
+                    if err.response.status_code in (401, 403):
+                        logger.warning("Router rejected API key (HTTP %s); aborting retries.", err.response.status_code)
+                        break
+                    continue
                 except Exception as err:
                     last_err = err
                     continue
@@ -160,10 +169,10 @@ class GoogleGenAIModelService:
     """
     BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models"
     FALLBACK_MODELS = [
-        "gemini-3-flash-preview",
-        "gemini-3.1-flash-lite-preview",
+        "gemini-2.5-flash",
+        "gemini-2.0-flash",
+        "gemini-2.5-flash-lite",
         "gemini-flash-latest",
-        "gemma-4-31b-it",
     ]
 
     def __init__(self, api_key: str):
@@ -173,8 +182,8 @@ class GoogleGenAIModelService:
         clean = (model or "").strip()
         if "/" in clean:
             clean = clean.split("/")[-1]
-        if clean in ("gemini-3.8-flash-high", "gemini-3.8-flash", "gemini-2.5-flash", "gemini-2.0-flash", ""):
-            return "gemini-3-flash-preview"
+        if clean in ("gemini-3.8-flash-high", "gemini-3.8-flash", ""):
+            return "gemini-2.5-flash"
         return clean
 
     def _candidate_models(self, primary_model: str) -> List[str]:
@@ -209,7 +218,7 @@ class GoogleGenAIModelService:
     def generate_content(self, model: str, contents: str, config: Any = None) -> UniversalResponse:
         payload = self._build_payload(contents, config)
         last_err: Optional[Exception] = None
-        with httpx.Client(timeout=35.0) as client:
+        with httpx.Client(timeout=18.0) as client:
             for candidate in self._candidate_models(model):
                 try:
                     url = f"{self.BASE_URL}/{candidate}:generateContent"
@@ -220,6 +229,13 @@ class GoogleGenAIModelService:
                     text = "".join(p.get("text", "") for p in parts if "text" in p)
                     if text:
                         return UniversalResponse(text)
+                except httpx.HTTPStatusError as err:
+                    last_err = err
+                    if err.response.status_code in (401, 403):
+                        logger.warning("Gemini rejected API key (HTTP %s); aborting retries.", err.response.status_code)
+                        break
+                    logger.warning("Gemini model %s returned HTTP %s; trying fallback.", candidate, err.response.status_code)
+                    continue
                 except Exception as err:
                     last_err = err
                     continue
@@ -283,8 +299,10 @@ def get_gemini_client(api_key: Optional[str] = None):
         api_key
         or getattr(settings, "AI_API_KEY", None)
         or getattr(settings, "GEMINI_API_KEY", None)
+        or getattr(settings, "GOOGLE_API_KEY", None)
         or os.environ.get("AI_API_KEY")
         or os.environ.get("GEMINI_API_KEY")
+        or os.environ.get("GOOGLE_API_KEY")
     )
     endpoint = (
         getattr(settings, "AI_ENDPOINT", None)
@@ -314,11 +332,17 @@ def get_gemini_client(api_key: Optional[str] = None):
 
 
 def extract_sql(raw_text: str) -> str:
-    """Extracts raw SQL from LLM response fences."""
+    """Extracts raw SQL from LLM response fences or leading prose."""
+    if not raw_text:
+        return ""
     match = re.search(r"```(?:sql)?\s*(.*?)\s*```", raw_text, re.DOTALL | re.IGNORECASE)
     if match:
-        return match.group(1).strip()
-    return raw_text.strip()
+        return match.group(1).strip().rstrip(";")
+    # Strip leading conversational text if the model omitted markdown fences
+    stmt_match = re.search(r"\b((?:WITH|SELECT)\b[\s\S]*)", raw_text, re.IGNORECASE)
+    if stmt_match:
+        return stmt_match.group(1).strip().rstrip(";")
+    return raw_text.strip().rstrip(";")
 
 
 def auto_repair_column_binder(failed_sql: str, error_msg: str, candidate_cols: List[str]) -> Optional[str]:

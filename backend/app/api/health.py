@@ -6,6 +6,7 @@ import shutil
 import datetime
 from fastapi import APIRouter
 from app.core.config import settings
+from app.core.auth import is_clerk_auth_enabled
 from app.storage.metadata_repo import metadata_repo
 from app.analytics.executor import query_executor
 
@@ -88,7 +89,7 @@ async def get_health_status():
     # 5. Authentication Configuration Check
     diagnostics["auth"] = {
         "provider": "Clerk",
-        "enabled": bool(settings.CLERK_SECRET_KEY.strip() or settings.CLERK_PUBLISHABLE_KEY.strip())
+        "enabled": is_clerk_auth_enabled()
     }
 
     return {

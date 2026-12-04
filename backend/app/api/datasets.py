@@ -232,20 +232,22 @@ async def rename_dataset(
 async def get_dataset_correlations(
     dataset_id: str,
     version: Optional[int] = Query(None),
-    max_columns: int = Query(12, ge=2, le=25)
+    max_columns: int = Query(12, ge=2, le=25),
+    current_user: AuthenticatedUser = Depends(get_current_user)
 ):
     """
     Computes vectorized Pearson correlation matrix, significant pairwise interactions,
     and multicollinearity risk alerts across numeric features.
     """
     try:
+        dataset_service.get_dataset_detail(dataset_id, owner_id=current_user.user_id)
         res = correlation_analyzer.compute_correlation_matrix(
             dataset_id=dataset_id,
             version=version,
             max_columns=max_columns
         )
         return {"status": "success", "data": res}
-    except FileNotFoundError as e:
+    except (DatasetNotFoundError, FileNotFoundError) as e:
         raise HTTPException(status_code=404, detail=str(e))
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Correlation analysis failed: {str(e)}")

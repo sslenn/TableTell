@@ -4,7 +4,7 @@ Aggregated API Router for TableTell.
 
 from fastapi import APIRouter, Depends
 from app.core.config import settings
-from app.core.auth import get_current_user, get_optional_user
+from app.core.auth import get_current_user, get_optional_user, is_clerk_auth_enabled
 from app.api.datasets import router as datasets_router
 from app.api.upload import router as upload_router
 from app.api.cleaning import router as cleaning_router
@@ -21,9 +21,10 @@ api_router = APIRouter()
 # even if not baked into Vite at build time (e.g. Coolify / Docker runtime environment variables)
 @api_router.get("/auth/config", tags=["Auth Configuration"])
 async def get_auth_config():
-    publishable_key = settings.CLERK_PUBLISHABLE_KEY.strip()
+    enabled = is_clerk_auth_enabled()
+    publishable_key = settings.CLERK_PUBLISHABLE_KEY.strip() if enabled else ""
     return {
-        "enabled": bool(publishable_key),
+        "enabled": enabled,
         "publishable_key": publishable_key
     }
 
