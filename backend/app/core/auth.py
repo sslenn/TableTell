@@ -83,6 +83,41 @@ class AuthenticatedUser:
         return True
 
 
+def _is_placeholder_key(value: str) -> bool:
+    """Detects unconfigured example or truncated/redacted keys (e.g. 'your_clerk_...', 'sk_test_t…6xyM')."""
+    clean = (value or "").strip()
+    if not clean:
+        return True
+    lower = clean.lower()
+    return (
+        "your_clerk_" in lower
+        or "placeholder" in lower
+        or "…" in clean
+        or "..." in clean
+    )
+
+
+def is_clerk_auth_enabled() -> bool:
+    """
+    Returns True only when Clerk authentication is configured with non-placeholder credentials.
+    In non-production environments, a truncated/placeholder CLERK_SECRET_KEY alongside a dev key
+    disables auth enforcement so local frontend-next development does not fail with 401/500.
+    """
+    pub_raw = settings.CLERK_PUBLISHABLE_KEY.strip()
+    sec_raw = settings.CLERK_SECRET_KEY.strip()
+    jwks_raw = getattr(settings, "CLERK_JWKS_URL", "").strip()
+
+    pub_valid = not _is_placeholder_key(pub_raw)
+    sec_valid = not _is_placeholder_key(sec_raw)
+    jwks_valid = not _is_placeholder_key(jwks_raw)
+
+    # If a secret key was provided in local dev but is truncated/placeholder, treat Clerk as unconfigured
+    if sec_raw and not sec_valid and settings.ENVIRONMENT.lower() != "production":
+        return False
+
+    return bool(pub_valid or sec_valid or jwks_valid)
+
+
 def get_current_user(
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(security)
 ) -> AuthenticatedUser:
@@ -91,7 +126,7 @@ def get_current_user(
     If Clerk is not configured (e.g. during local offline dev without Clerk keys),
     it allows local execution with a fallback analyst profile.
     """
-    auth_enabled = bool(settings.CLERK_SECRET_KEY.strip() or settings.CLERK_PUBLISHABLE_KEY.strip())
+    auth_enabled = is_clerk_auth_enabled()
 
     if not auth_enabled:
         return AuthenticatedUser(
@@ -173,7 +208,7 @@ def get_optional_user(
     Returns verified authenticated user if credentials are valid,
     otherwise gracefully returns a guest analyst profile.
     """
-    auth_enabled = bool(settings.CLERK_SECRET_KEY.strip() or settings.CLERK_PUBLISHABLE_KEY.strip())
+    auth_enabled = is_clerk_auth_enabled()
     if not auth_enabled:
         return AuthenticatedUser(
             user_id="local_analyst",

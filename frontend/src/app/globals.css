@@ -1,0 +1,81 @@
+@import "tailwindcss";
+
+:root {
+  --surface-canvas: #ffffff;
+  --surface-subtle: #f8f7f4;
+  --surface-elevated: #ffffff;
+  --surface-dark: #09090b;
+  --ink-primary: #141210;
+  --ink-secondary: #57534e;
+  --ink-muted: #78716c;
+  --border-subtle: #e7e5e4;
+  --border-strong: #d6d3d1;
+  --accent-primary: #1c1917;
+  --accent-primary-hover: #292524;
+  --accent-soft: #fef3c7;
+  --status-verified: #059669;
+  --status-verified-soft: #ecfdf5;
+  --status-warning: #d97706;
+  --status-warning-soft: #fffbeb;
+  --brand-dot-accent: #d97706;
+  --cta-bg: #09090b;
+  --cta-dot-a: 217, 119, 6;
+  --cta-dot-b: 245, 158, 11;
+}
+
+@theme inline {
+  --color-canvas: var(--surface-canvas);
+  --color-subtle: var(--surface-subtle);
+  --color-elevated: var(--surface-elevated);
+  --color-ink: var(--ink-primary);
+  --color-ink-secondary: var(--ink-secondary);
+  --color-ink-muted: var(--ink-muted);
+  --color-line: var(--border-subtle);
+  --color-line-strong: var(--border-strong);
+  --color-accent: var(--accent-primary);
+  --color-accent-hover: var(--accent-primary-hover);
+  --color-accent-soft: var(--accent-soft);
+  --color-signal: var(--brand-dot-accent);
+  --color-signal-strong: #b45309;
+  --color-verified: var(--status-verified);
+  --color-verified-soft: var(--status-verified-soft);
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, monospace;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background: var(--surface-canvas);
+  color: var(--ink-primary);
+  font-family: var(--font-sans);
+  text-rendering: optimizeLegibility;
+}
+
+@keyframes tt-marquee {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.tt-marquee-track {
+  animation: tt-marquee 32s linear infinite;
+}
+
+.tt-marquee-wrap:hover .tt-marquee-track {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .tt-marquee-track {
+    animation: none;
+  }
+}

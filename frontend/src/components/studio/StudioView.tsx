@@ -1,421 +1,502 @@
-import React, { useEffect, useRef } from 'react';
-import { useAppStore } from '../../store/useAppStore';
-import { useChatStream } from '../../hooks/useChatStream';
-import { TelemetryRail } from './TelemetryRail';
-import { ChatMessage } from './ChatMessage';
-import { CommandDock } from './CommandDock';
-import { SchemaInspector } from './SchemaInspector';
-import { fetchDatasetPreview } from '../../lib/api';
+"use client";
+
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import Link from "next/link";
 import {
-  Sparkles,
-  TrendingUp,
-  Users,
-  DollarSign,
-  Layers,
-  BarChart2,
-  Database,
-  Award
-} from 'lucide-react';
+  AlertCircle,
+  Check,
+  Copy,
+  KeyRound,
+  MessageSquareCode,
+  Send,
+  Square,
+  Table2,
+  Terminal,
+  Wrench,
+} from "lucide-react";
+import { useWorkspace } from "@/components/workspace/WorkspaceProvider";
+import {
+  getStoredApiKey,
+  setStoredApiKey,
+  streamChatAnalysis,
+  subscribeStoredApiKey,
+  type ChatResponsePayload,
+} from "@/lib/chatStream";
+import { MarkdownBlock } from "@/components/studio/MarkdownBlock";
+import { ResultChart } from "@/components/studio/ResultChart";
+import { cn } from "@/lib/utils";
 
-export const StudioView: React.FC = () => {
-  const {
-    messages,
-    datasetId,
-    datasets,
-    activeColumns,
-    setActiveColumns,
-    addMessage,
-    clearMessages,
-    setSuggestedPrompt,
-    schemaInspectorOpen: isSchemaOpen,
-    setSchemaInspectorOpen: setIsSchemaOpen
-  } = useAppStore();
+interface StudioEntry {
+  id: string;
+  query: string;
+  payload: ChatResponsePayload;
+}
 
-  const {
-    isStreaming,
-    currentStep,
-    statusMessage,
-    repairedSql,
-    selfHealMessage,
-    error,
-    startStream,
-    cancelStream
-  } = useChatStream();
+const STARTER_PROMPTS = [
+  "Summarize the top 5 categories by record count",
+  "Show key averages and totals across the main segments",
+  "Which groups have the highest and lowest values?",
+];
 
-  const messagesEndRef = useRef<HTMLDivElement>(null);
+export function StudioView() {
+  const { activeDatasetId, datasets } = useWorkspace();
 
-  const activeDatasetObj = datasets.find((d) => d.dataset_id === datasetId);
-  const datasetMessages = React.useMemo(
-    () => messages.filter((m) => m.datasetId === datasetId),
-    [messages, datasetId]
+  const [query, setQuery] = useState("");
+  const [entries, setEntries] = useState<StudioEntry[]>([]);
+  const [selectedEntryId, setSelectedEntryId] = useState<string | null>(null);
+
+  // Streaming state scoped to the active dataset
+  const [streamState, setStreamState] = useState<{
+    datasetId: string | null;
+    active: boolean;
+    statusText: string;
+    liveSql: string | null;
+    error: string | null;
+  }>({
+    datasetId: null,
+    active: false,
+    statusText: "",
+    liveSql: null,
+    error: null,
+  });
+  const abortRef = useRef<AbortController | null>(null);
+
+  // Inline BYOK Gemini API key controls (hydrated via useSyncExternalStore)
+  const storedKey = useSyncExternalStore(
+    subscribeStoredApiKey,
+    getStoredApiKey,
+    () => ""
   );
+  const hasCustomKey = Boolean(storedKey);
+  const [keyOpen, setKeyOpen] = useState(false);
+  const [apiKeyInput, setApiKeyInput] = useState("");
+  const [copiedSql, setCopiedSql] = useState(false);
 
-  // Auto-scroll when new messages arrive
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [datasetMessages, isStreaming]);
+    return () => {
+      abortRef.current?.abort();
+    };
+  }, [activeDatasetId]);
 
-  // Fetch columns whenever datasetId changes
-  useEffect(() => {
-    if (!datasetId) return;
-    setActiveColumns([]);
-    fetchDatasetPreview(datasetId, 1)
-      .then((res) => {
-        const cols = (res.columns as string[]) || [];
-        setActiveColumns(cols);
-      })
-      .catch((err) => {
-        console.warn('Could not load columns preview for dataset:', err);
-      });
-  }, [datasetId, setActiveColumns]);
+  const isSameDatasetStream = streamState.datasetId === activeDatasetId;
+  const isStreaming = isSameDatasetStream && streamState.active;
+  const statusText = isSameDatasetStream ? streamState.statusText : "";
+  const liveSql = isSameDatasetStream ? streamState.liveSql : null;
+  const streamError = isSameDatasetStream ? streamState.error : null;
 
-  const handleRunQuery = async (queryText: string) => {
-    addMessage({
-      role: 'user',
-      content: queryText
+  const selectedEntry =
+    entries.find((e) => e.id === selectedEntryId) ??
+    entries[entries.length - 1] ??
+    null;
+
+  const handleRun = async (promptText?: string) => {
+    const q = (promptText ?? query).trim();
+    if (!q || !activeDatasetId || isStreaming) return;
+
+    const targetDatasetId = activeDatasetId;
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    setStreamState({
+      datasetId: targetDatasetId,
+      active: true,
+      statusText: "Analyzing schema & generating DuckDB SQL…",
+      liveSql: null,
+      error: null,
     });
+    if (!promptText) setQuery("");
 
-    await startStream(
+    await streamChatAnalysis(
+      { datasetId: targetDatasetId, query: q },
       {
-        dataset_id: datasetId,
-        query: queryText,
-        max_retries: 2
+        onStatus: (_step, msg) =>
+          setStreamState((prev) => ({ ...prev, statusText: msg })),
+        onSql: (sql) => setStreamState((prev) => ({ ...prev, liveSql: sql })),
+        onSelfHeal: (msg, repairedSql) => {
+          setStreamState((prev) => ({
+            ...prev,
+            statusText: msg,
+            liveSql: repairedSql || prev.liveSql,
+          }));
+        },
+        onComplete: (payload) => {
+          const entry: StudioEntry = {
+            id: `msg_${Date.now()}`,
+            query: q,
+            payload,
+          };
+          setEntries((prev) => [...prev, entry]);
+          setSelectedEntryId(entry.id);
+          setStreamState((prev) => ({
+            ...prev,
+            active: false,
+            statusText: "",
+          }));
+        },
+        onError: (msg) => {
+          setStreamState((prev) => ({
+            ...prev,
+            active: false,
+            statusText: "",
+            error: msg,
+          }));
+        },
       },
-      (payload) => {
-        addMessage({
-          role: 'assistant',
-          content: payload.summary,
-          sql: payload.sql,
-          plotly_spec: payload.plotly_spec,
-          table: payload.table,
-          self_healed: payload.self_healed,
-          retries: payload.retries
-        });
-      }
+      controller.signal
     );
   };
 
-  // Generate dynamic sample prompts tailored to the active dataset
-  const dynamicPrompts = React.useMemo(() => {
-    const colList = activeColumns.map((c) => c.toLowerCase());
-    const idLower = datasetId.toLowerCase();
+  const handleStop = () => {
+    abortRef.current?.abort();
+    setStreamState((prev) => ({
+      ...prev,
+      active: false,
+      statusText: "",
+    }));
+  };
 
-    // 1. SaaS Subscription Financials dataset (subscription_tier, arr_usd, customer_ltv_usd, customer_cac_usd)
-    if (
-      idLower.includes('saas_subscription') ||
-      colList.includes('subscription_tier') ||
-      colList.includes('arr_usd')
-    ) {
-      return [
-        {
-          tag: 'ARR Share',
-          title: 'ARR by Subscription Tier',
-          desc: 'Compare Annual Recurring Revenue across Enterprise, Pro, and Starter.',
-          icon: DollarSign,
-          query: 'What percentage of total ARR comes from each subscription_tier? Show with a bar chart'
-        },
-        {
-          tag: 'Unit Economics',
-          title: 'LTV vs CAC by Tier',
-          desc: 'Evaluate average customer LTV and CAC across subscription tiers.',
-          icon: TrendingUp,
-          query: 'Compare average customer_ltv_usd and customer_cac_usd across subscription_tier'
-        },
-        {
-          tag: 'Industry',
-          title: 'Top Industries by ARR',
-          desc: 'Rank customer industries by total ARR and expansion revenue.',
-          icon: Layers,
-          query: 'Which industry generates the highest total arr_usd and expansion_revenue_usd?'
-        },
-        {
-          tag: 'Renewals',
-          title: 'Renewal Status Breakdown',
-          desc: 'Account counts and MRR at risk by renewal_status.',
-          icon: Users,
-          query: 'Show account count and total mrr_usd grouped by renewal_status'
-        }
-      ];
-    }
+  const handleSaveKey = () => {
+    setStoredApiKey(apiKeyInput);
+    setKeyOpen(false);
+  };
 
-    // 2. Customer Churn dataset
-    if (idLower.includes('churn') || colList.includes('churned') || colList.includes('plan_tier') || colList.includes('churn')) {
-      return [
-        {
-          tag: 'Retention',
-          title: 'Churn by Plan Tier',
-          desc: 'Percentage of accounts churned by subscription tier.',
-          icon: Users,
-          query: 'What is the churn rate across different plan tiers? Show with a bar chart'
-        },
-        {
-          tag: 'Revenue',
-          title: 'Spend by Industry',
-          desc: 'Rank industries by subscription revenue.',
-          icon: DollarSign,
-          query: 'Which industry generates the highest average monthly spend?'
-        },
-        {
-          tag: 'Risk',
-          title: 'Tickets vs Churn',
-          desc: 'Correlate support volume with churn risk.',
-          icon: TrendingUp,
-          query: 'Compare average support tickets for churned vs active accounts'
-        },
-        {
-          tag: 'Activity',
-          title: 'Active Days Distribution',
-          desc: 'Platform activity over the last 90 days.',
-          icon: Layers,
-          query: 'Show the distribution of active days over the last 90 days'
-        }
-      ];
-    }
+  const handleCopySql = async (sql: string) => {
+    await navigator.clipboard.writeText(sql);
+    setCopiedSql(true);
+    window.setTimeout(() => setCopiedSql(false), 1800);
+  };
 
-    // 2. Retail / E-commerce dataset
-    if (
-      idLower.includes('sales') ||
-      idLower.includes('retail') ||
-      colList.includes('product_category') ||
-      colList.includes('revenue_usd')
-    ) {
-      return [
-        {
-          tag: 'Revenue',
-          title: 'Revenue by Category',
-          desc: 'Breakdown of sales drivers across categories.',
-          icon: Layers,
-          query: 'Which product category generates the highest revenue? Show with a chart'
-        },
-        {
-          tag: 'Elasticity',
-          title: 'Discount vs Volume',
-          desc: 'Compare discount rates against margins and velocity.',
-          icon: TrendingUp,
-          query: 'Compare discount rates vs total sales volume with a scatter or bubble chart'
-        },
-        {
-          tag: 'Fulfillment',
-          title: 'Delivery Status',
-          desc: 'Distribution of order fulfillment states.',
-          icon: BarChart2,
-          query: 'Show the distribution of orders by delivery status and calculate on-time rate'
-        },
-        {
-          tag: 'Timeline',
-          title: 'Revenue Trend',
-          desc: 'Track sales momentum and date trends over time.',
-          icon: DollarSign,
-          query: 'Show the revenue trend over time with an interactive line chart'
-        }
-      ];
-    }
-
-    // 3. Fallback schema-adaptive prompts
-    const catCol =
-      activeColumns.find(
-        (c) =>
-          !c.endsWith('_id') &&
-          !c.includes('date') &&
-          !c.includes('time') &&
-          !c.includes('pct') &&
-          !c.includes('usd') &&
-          !c.includes('amount')
-      ) || activeColumns[1] || 'category';
-
-    const numCol =
-      activeColumns.find(
-        (c) =>
-          c.includes('spend') ||
-          c.includes('revenue') ||
-          c.includes('price') ||
-          c.includes('amount') ||
-          c.includes('score') ||
-          c.includes('count') ||
-          c.includes('total')
-      ) || activeColumns[2] || 'value';
-
-    return [
-      {
-        tag: 'Breakdown',
-        title: `Group by ${catCol}`,
-        desc: `Aggregate records and metrics by ${catCol}.`,
-        icon: Layers,
-        query: `Show the breakdown of records by ${catCol} and plot the top categories`
-      },
-      {
-        tag: 'Distribution',
-        title: `${numCol} Stats`,
-        desc: `Summary and top values for ${numCol}.`,
-        icon: TrendingUp,
-        query: `Calculate the average, min, and max for ${numCol} and rank top records`
-      },
-      {
-        tag: 'Rankings',
-        title: 'Top 10 Records',
-        desc: `Top records ordered by ${numCol} descending.`,
-        icon: Award,
-        query: `Show the top 10 rows in ${datasetId} ordered by ${numCol} descending`
-      },
-      {
-        tag: 'Summary',
-        title: 'Table Summary',
-        desc: `Row counts and completeness for ${datasetId}.`,
-        icon: Users,
-        query: `Provide a statistical summary and total row count for table ${datasetId}`
-      }
-    ];
-  }, [datasetId, activeColumns]);
+  if (!activeDatasetId && datasets.length === 0) {
+    return (
+      <div className="mx-auto max-w-4xl rounded-xl border border-line bg-canvas p-10 text-center">
+        <MessageSquareCode className="mx-auto h-8 w-8 text-ink-muted" />
+        <h1 className="mt-3 text-lg font-semibold text-ink">
+          Select a dataset before querying
+        </h1>
+        <p className="mt-1 text-sm text-ink-secondary">
+          Upload or pick a Parquet table in Data Catalog first so DuckDB has a
+          schema to query.
+        </p>
+        <Link
+          href="/datasets"
+          className="mt-5 inline-flex items-center rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-accent-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/40"
+        >
+          Go to Data Catalog
+        </Link>
+      </div>
+    );
+  }
 
   return (
-    <div className="flex h-full w-full overflow-hidden">
-      {/* Primary Chat & Analysis Workspace */}
-      <div className="flex-1 flex flex-col h-full min-h-0 overflow-hidden max-w-5xl mx-auto px-2">
-        {/* Top Telemetry Header */}
-        <TelemetryRail
-          isStreaming={isStreaming}
-          currentStep={currentStep}
-          statusMessage={statusMessage}
-          selfHealMessage={selfHealMessage}
-          repairedSql={repairedSql}
-          onCancelQuery={cancelStream}
-          onToggleSchema={() => setIsSchemaOpen(!isSchemaOpen)}
-          isSchemaOpen={isSchemaOpen}
-        />
+    <div className="mx-auto max-w-7xl space-y-5">
+      {/* Header */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-ink">
+            Ask &amp; Analyze
+          </h1>
+          <p className="mt-1 text-sm text-ink-secondary">
+            Query{" "}
+            <span className="font-mono font-medium text-ink">
+              {activeDatasetId}
+            </span>{" "}
+            in plain language with read-only DuckDB SQL and full result
+            inspection.
+          </p>
+        </div>
 
-        {/* Error Notice */}
-        {error && (
-          <div
-            className="p-3.5 rounded-xl border text-xs font-mono flex items-center justify-between mb-2 shrink-0 animate-in fade-in"
-            style={{
-              backgroundColor: 'rgba(239, 68, 68, 0.1)',
-              borderColor: 'var(--tt-error)',
-              color: 'var(--tt-error)'
-            }}
+        <button
+          type="button"
+          onClick={() => {
+            if (!keyOpen) setApiKeyInput(storedKey);
+            setKeyOpen((v) => !v);
+          }}
+          className={cn(
+            "inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/40 cursor-pointer",
+            hasCustomKey
+              ? "border-emerald-200 bg-verified-soft text-verified"
+              : "border-line bg-canvas text-ink-secondary hover:text-ink hover:bg-subtle"
+          )}
+        >
+          <KeyRound className="h-3.5 w-3.5" />
+          <span>{hasCustomKey ? "Custom Gemini key active" : "Set Gemini API key"}</span>
+        </button>
+      </div>
+
+      {/* Inline BYOK Gemini Key Bar */}
+      {keyOpen && (
+        <div className="flex flex-wrap items-center gap-2.5 rounded-xl border border-line bg-subtle p-3.5">
+          <input
+            type="password"
+            value={apiKeyInput}
+            onChange={(e) => setApiKeyInput(e.target.value)}
+            placeholder="Paste your Google AI Studio Gemini API key (AIza...)"
+            className="min-w-[260px] flex-1 rounded-lg border border-line bg-canvas px-3 py-1.5 font-mono text-xs text-ink focus:border-signal focus:outline-none focus:ring-2 focus:ring-signal/25"
+          />
+          <button
+            type="button"
+            onClick={handleSaveKey}
+            className="rounded-lg bg-accent px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-accent-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/40 cursor-pointer"
           >
-            <span>{error}</span>
-          </div>
-        )}
+            Save key
+          </button>
+          {hasCustomKey && (
+            <button
+              type="button"
+              onClick={() => {
+                setApiKeyInput("");
+                setStoredApiKey("");
+                setKeyOpen(false);
+              }}
+              className="rounded-lg border border-line bg-canvas px-3 py-1.5 text-xs text-ink-secondary transition-colors hover:border-line-strong hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/40 cursor-pointer"
+            >
+              Clear
+            </button>
+          )}
+        </div>
+      )}
 
-        {/* Messages Scroll Area */}
-        <div className="flex-1 overflow-y-auto pr-1 min-h-0">
-          {datasetMessages.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-8 px-4 text-center max-w-3xl mx-auto">
-              {/* Brand Hero Lockup */}
-              <div className="w-14 h-14 rounded-2xl flex items-center justify-center mb-3.5 bg-[#0D9488]/15 border border-[#0D9488]/30 text-[#0D9488] shadow-[var(--tt-shadow-card)]">
-                <Sparkles className="w-7 h-7 text-[#0D9488]" />
-              </div>
-
-              <h2
-                className="text-2xl sm:text-3xl font-bold mb-2 tracking-tight text-[var(--tt-text-primary)]"
-                style={{ fontFamily: 'Plus Jakarta Sans, sans-serif' }}
-              >
-                Data Intelligence
-              </h2>
-              <p className="text-xs sm:text-sm max-w-md mb-6 leading-relaxed text-[var(--tt-text-muted)]">
-                Query, analyze, and visualize your data in plain English.
-              </p>
-
-              {/* Active Dataset Overview Pill Banner */}
-              {activeDatasetObj && (
-                <div className="w-full p-3.5 rounded-xl border border-[var(--tt-border-subtle)] bg-[var(--tt-bg-surface)] mb-6 flex flex-wrap items-center justify-between gap-3 text-left shadow-[var(--tt-shadow-card)] hover:border-[var(--tt-border-strong)] transition-all">
-                  <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-lg border border-[var(--tt-border-subtle)] bg-[var(--tt-bg-canvas)] flex items-center justify-center text-[#0D9488]">
-                      <Database className="w-4 h-4 text-[#0D9488] shrink-0" />
-                    </div>
-                    <div>
-                      <div className="text-xs font-bold font-mono text-[var(--tt-text-primary)]">
-                        {activeDatasetObj.dataset_id}
-                      </div>
-                      <div className="text-[11px] font-mono text-[var(--tt-text-muted)] mt-0.5">
-                        {activeDatasetObj.total_rows.toLocaleString()} rows · {activeDatasetObj.total_cols} cols · {activeDatasetObj.size_kb} KB
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <span
-                      className={`text-[10px] font-mono font-semibold px-2.5 py-0.5 rounded-full border ${
-                        activeDatasetObj.data_health_score >= 80
-                          ? 'bg-emerald-500/15 text-emerald-500 border-emerald-500/30'
-                          : 'bg-amber-500/15 text-amber-500 border-amber-500/30'
-                      }`}
-                    >
-                      {activeDatasetObj.data_health_score}% Health
-                    </span>
-
-                    <button
-                      type="button"
-                      onClick={() => setIsSchemaOpen(true)}
-                      className="px-2.5 py-1 rounded-lg border border-[var(--tt-border-subtle)] bg-[var(--tt-bg-surface)] hover:bg-[var(--tt-bg-elevated)] text-[11px] font-mono text-[#0D9488] font-semibold cursor-pointer transition-all shadow-[var(--tt-shadow-card)]"
-                    >
-                      Schema
-                    </button>
-                  </div>
-                </div>
+      {/* Split Workspace: Conversation + Chart (left) | SQL + Raw Rows Inspector (right) */}
+      <div className="grid gap-6 lg:grid-cols-12">
+        {/* Left Column: Prompt + Results */}
+        <div className="space-y-5 lg:col-span-7">
+          {/* Prompt Composer */}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void handleRun();
+            }}
+            className="rounded-xl border border-line bg-canvas p-3 transition-colors focus-within:border-signal/60 focus-within:ring-2 focus-within:ring-signal/15"
+          >
+            <div className="flex items-center gap-2">
+              <input
+                type="text"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder={`Ask a question about ${activeDatasetId ?? "this table"}…`}
+                disabled={isStreaming}
+                className="flex-1 bg-transparent px-2 py-1.5 text-sm text-ink placeholder:text-ink-muted focus:outline-none disabled:opacity-60"
+              />
+              {isStreaming ? (
+                <button
+                  type="button"
+                  onClick={handleStop}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-red-600 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-red-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/40 cursor-pointer"
+                >
+                  <Square className="h-3 w-3 fill-current" />
+                  Stop
+                </button>
+              ) : (
+                <button
+                  type="submit"
+                  disabled={!query.trim()}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-accent-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/40 disabled:opacity-50 cursor-pointer"
+                >
+                  <Send className="h-3.5 w-3.5" />
+                  Run
+                </button>
               )}
+            </div>
 
-              {/* Quick Prompt Cards */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 w-full text-left">
-                {dynamicPrompts.map((p, idx) => {
-                  const Icon = p.icon;
-                  return (
-                    <button
-                      key={idx}
-                      type="button"
-                      onClick={() => handleRunQuery(p.query)}
-                      className="p-3.5 rounded-xl border border-[var(--tt-border-subtle)] bg-[var(--tt-bg-surface)] text-left transition-all duration-200 cursor-pointer hover:border-[#0D9488] hover:-translate-y-0.5 group shadow-[var(--tt-shadow-card)] hover:shadow-[var(--tt-shadow-hover)]"
-                    >
-                      <div className="flex items-center justify-between mb-1.5">
-                        <div className="flex items-center gap-2">
-                          <span className="w-6 h-6 rounded-lg flex items-center justify-center bg-[#0D9488]/15 border border-[#0D9488]/30 text-[#0D9488]">
-                            <Icon className="w-3 h-3" />
-                          </span>
-                          <span className="text-xs font-semibold text-[var(--tt-text-primary)]">
-                            {p.title}
-                          </span>
-                        </div>
-                        <span className="text-[9px] font-mono uppercase px-2 py-0.5 rounded font-semibold bg-[var(--tt-bg-canvas)] text-[var(--tt-text-muted)] group-hover:bg-[#0D9488]/15 group-hover:text-[#0D9488] transition-colors border border-[var(--tt-border-subtle)]">
-                          {p.tag}
-                        </span>
-                      </div>
-                      <p className="text-xs line-clamp-2 text-[var(--tt-text-secondary)]">
-                        {p.desc}
-                      </p>
-                    </button>
-                  );
-                })}
+            {entries.length === 0 && !isStreaming && (
+              <div className="mt-3 flex flex-wrap gap-1.5 border-t border-line pt-3">
+                {STARTER_PROMPTS.map((p) => (
+                  <button
+                    key={p}
+                    type="button"
+                    onClick={() => void handleRun(p)}
+                    className="rounded-full border border-line bg-subtle px-3 py-1 text-xs text-ink-secondary transition-colors hover:border-signal/40 hover:bg-accent-soft/30 hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/40 cursor-pointer"
+                  >
+                    {p}
+                  </button>
+                ))}
+              </div>
+            )}
+          </form>
+
+          {/* Live Streaming Status */}
+          {isStreaming && (
+            <div className="rounded-xl border border-signal/30 bg-accent-soft/45 p-4 text-xs">
+              <div className="flex items-center gap-2 font-medium text-signal-strong">
+                <span className="h-2 w-2 rounded-full bg-signal animate-pulse" />
+                <span>{statusText || "Running analysis…"}</span>
+              </div>
+              {liveSql && (
+                <pre className="mt-3 overflow-x-auto rounded-lg bg-ink p-3 font-mono text-[11px] text-stone-200">
+                  <code>{liveSql}</code>
+                </pre>
+              )}
+            </div>
+          )}
+
+          {/* Error Banner */}
+          {streamError && (
+            <div className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+              <div className="space-y-1">
+                <div className="font-medium">Query could not complete</div>
+                <p className="text-xs leading-relaxed text-red-700">
+                  {streamError}
+                </p>
               </div>
             </div>
+          )}
+
+          {/* Answer Feed */}
+          {entries.length === 0 && !isStreaming && !streamError ? (
+            <div className="rounded-xl border border-dashed border-line-strong bg-subtle/40 px-6 py-12 text-center">
+              <p className="text-sm font-medium text-ink">
+                Ask any analytical question in plain English
+              </p>
+              <p className="mt-1 text-xs text-ink-muted">
+                Generated DuckDB SQL and exact result rows appear in the
+                inspector on the right.
+              </p>
+            </div>
           ) : (
-            <div className="py-2">
-              {datasetMessages.map((m) => (
-                <ChatMessage key={m.id} message={m} />
-              ))}
-              <div ref={messagesEndRef} />
+            <div className="space-y-4">
+              {[...entries].reverse().map((entry) => {
+                const isSelected = selectedEntry?.id === entry.id;
+                const { payload } = entry;
+                return (
+                  <article
+                    key={entry.id}
+                    onClick={() => setSelectedEntryId(entry.id)}
+                    className={cn(
+                      "cursor-pointer space-y-4 rounded-xl border bg-canvas p-5 transition-colors",
+                      isSelected
+                        ? "border-signal/50 ring-1 ring-signal/20"
+                        : "border-line hover:border-line-strong"
+                    )}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h2 className="text-sm font-semibold text-ink">
+                        {entry.query}
+                      </h2>
+                      <div className="flex items-center gap-2 font-mono text-[11px] text-ink-muted tabular-nums">
+                        {payload.self_healed && (
+                          <span className="inline-flex items-center gap-1 rounded bg-accent-soft/70 px-1.5 py-0.5 text-signal-strong">
+                            <Wrench className="h-3 w-3" />
+                            self-healed
+                          </span>
+                        )}
+                        <span>{payload.table.row_count.toLocaleString()} rows</span>
+                        <span>· {Math.round(payload.table.duration_ms)}ms</span>
+                      </div>
+                    </div>
+
+                    {payload.summary && (
+                      <MarkdownBlock content={payload.summary} />
+                    )}
+
+                    <ResultChart table={payload.table} />
+                  </article>
+                );
+              })}
             </div>
           )}
         </div>
 
-        {/* Bottom Command Dock */}
-        <div className="shrink-0 pt-2 pb-1">
-          <CommandDock
-            isStreaming={isStreaming}
-            onSubmitQuery={handleRunQuery}
-            onCancelQuery={cancelStream}
-            onResetChat={clearMessages}
-            onToggleSchema={() => setIsSchemaOpen(!isSchemaOpen)}
-            isSchemaOpen={isSchemaOpen}
-          />
-        </div>
-      </div>
+        {/* Right Column: SQL & Raw Result Table Inspector */}
+        <aside className="space-y-4 lg:col-span-5">
+          <div className="overflow-hidden rounded-xl border border-line bg-canvas">
+            <div className="flex items-center justify-between border-b border-line bg-subtle px-4 py-3">
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink">
+                <Terminal className="h-3.5 w-3.5 text-signal" />
+                Executed DuckDB SQL
+              </span>
+              {selectedEntry?.payload.sql && (
+                <button
+                  type="button"
+                  onClick={() => void handleCopySql(selectedEntry.payload.sql!)}
+                  className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs text-ink-muted transition-colors hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/40 cursor-pointer"
+                >
+                  {copiedSql ? (
+                    <>
+                      <Check className="h-3.5 w-3.5 text-verified" />
+                      Copied
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3.5 w-3.5" />
+                      Copy
+                    </>
+                  )}
+                </button>
+              )}
+            </div>
 
-      {/* Right Collapsible Schema Inspector Drawer */}
-      <SchemaInspector
-        isOpen={isSchemaOpen}
-        onClose={() => setIsSchemaOpen(false)}
-        onInsertColumn={(col) => setSuggestedPrompt(`Show breakdown for ${col}`)}
-      />
+            {selectedEntry?.payload.sql ? (
+              <pre className="overflow-x-auto bg-ink p-4 font-mono text-xs leading-relaxed text-stone-200">
+                <code>{selectedEntry.payload.sql}</code>
+              </pre>
+            ) : (
+              <div className="p-4 text-xs text-ink-muted">
+                Run a question to inspect the generated read-only SQL query.
+              </div>
+            )}
+          </div>
+
+          <div className="overflow-hidden rounded-xl border border-line bg-canvas">
+            <div className="flex items-center justify-between border-b border-line bg-subtle px-4 py-3">
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink">
+                <Table2 className="h-3.5 w-3.5 text-signal" />
+                Result rows
+              </span>
+              {selectedEntry && (
+                <span className="font-mono text-[11px] text-ink-muted tabular-nums">
+                  {selectedEntry.payload.table.row_count.toLocaleString()} rows
+                </span>
+              )}
+            </div>
+
+            {selectedEntry && selectedEntry.payload.table.columns.length > 0 ? (
+              <div className="max-h-96 overflow-auto">
+                <table className="w-full border-collapse text-left font-mono text-xs">
+                  <thead className="sticky top-0 bg-subtle">
+                    <tr className="border-b border-line text-[11px] text-ink-muted">
+                      {selectedEntry.payload.table.columns.map((col) => (
+                        <th
+                          key={col}
+                          className="whitespace-nowrap px-3.5 py-2 font-medium"
+                        >
+                          {col}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-line">
+                    {selectedEntry.payload.table.rows.slice(0, 100).map((row, i) => (
+                      <tr key={i} className="hover:bg-subtle/40">
+                        {selectedEntry.payload.table.columns.map((col) => {
+                          const v = row[col];
+                          return (
+                            <td
+                              key={col}
+                              className="max-w-[180px] truncate whitespace-nowrap px-3.5 py-2 text-ink-secondary tabular-nums"
+                            >
+                              {v === null || v === undefined ? (
+                                <span className="text-ink-muted/60">null</span>
+                              ) : (
+                                String(v)
+                              )}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className="p-4 text-xs text-ink-muted">
+                Query result rows will appear here.
+              </div>
+            )}
+          </div>
+        </aside>
+      </div>
     </div>
   );
-};
+}

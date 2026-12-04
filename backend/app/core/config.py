@@ -37,15 +37,10 @@ class Settings(BaseSettings):
     GOOGLE_API_KEY: str = os.getenv("GOOGLE_API_KEY", "")
     BACKUP_MODEL: str = os.getenv("BACKUP_MODEL", "gemini-3-flash-preview")
 
-    # Rate Limiting & BYOK Settings
-    ALLOW_BYOK: bool = os.getenv("ALLOW_BYOK", "true").lower() in ("true", "1", "yes")
-    ENABLE_DAILY_LIMITS: bool = os.getenv("ENABLE_DAILY_LIMITS", "true").lower() in ("true", "1", "yes")
-    DAILY_FREE_QUERIES_LIMIT: int = int(os.getenv("DAILY_FREE_QUERIES_LIMIT", "20"))
-    
     # Rate Limiting & BYOK Configuration
-    DAILY_FREE_QUERIES_LIMIT: int = int(os.getenv("DAILY_FREE_QUERIES_LIMIT", "20"))
-    ENABLE_DAILY_LIMITS: bool = os.getenv("ENABLE_DAILY_LIMITS", "true").lower() in ("true", "1", "yes")
     ALLOW_BYOK: bool = os.getenv("ALLOW_BYOK", "true").lower() in ("true", "1", "yes")
+    ENABLE_DAILY_LIMITS: bool = os.getenv("ENABLE_DAILY_LIMITS", "true").lower() in ("true", "1", "yes")
+    DAILY_FREE_QUERIES_LIMIT: int = int(os.getenv("DAILY_FREE_QUERIES_LIMIT", "20"))
 
     # Clerk Authentication Configuration
     CLERK_SECRET_KEY: str = os.getenv("CLERK_SECRET_KEY", "")

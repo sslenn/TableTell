@@ -3,7 +3,12 @@ Plotly Chart Specification Synthesizer for TableTell.
 Converts verified analytical query results into Nordic Terminal themed visualizations.
 """
 
+import re
 from typing import Dict, Any, List, Optional
+
+_DATE_VALUE_RE = re.compile(
+    r"^\d{4}[-/]\d{1,2}(?:[-/]\d{1,2})?(?:[T\s]\d{2}:\d{2})?$|^\d{1,2}/\d{1,2}/\d{2,4}$"
+)
 
 
 def build_plotly_spec(
@@ -43,18 +48,25 @@ def build_plotly_spec(
     if num_cols < 2:
         return None
 
-    x_col = columns[0]
-    y_col = columns[1]
+    def _is_numeric_col(col: str) -> bool:
+        return any(
+            isinstance(r.get(col), (int, float)) and not isinstance(r.get(col), bool)
+            for r in rows[:20]
+            if r.get(col) is not None
+        )
 
-    # Detect if X-axis is date/temporal
+    x_col = columns[0]
+    numeric_candidates = [c for c in columns[1:] if _is_numeric_col(c)]
+    y_col = numeric_candidates[0] if numeric_candidates else columns[1]
+
+    # Detect if X-axis is date/temporal (strict regex prevents false positives on "St. Louis" or "v1.2")
     is_temporal = any(d in x_col.lower() for d in ["date", "time", "month", "year", "day", "week", "quarter"]) or any(
-        isinstance(r.get(x_col), str) and ("-" in r.get(x_col, "") or "/" in r.get(x_col, "") or "." in r.get(x_col, ""))
-        for r in rows[:3] if r.get(x_col) is not None
+        isinstance(r.get(x_col), str) and bool(_DATE_VALUE_RE.match(r.get(x_col, "").strip()))
+        for r in rows[:5] if r.get(x_col) is not None
     )
 
-    # Check if Y-axis is numeric
-    is_y_numeric = any(isinstance(r.get(y_col), (int, float)) for r in rows if r.get(y_col) is not None)
-    is_x_numeric = any(isinstance(r.get(x_col), (int, float)) for r in rows if r.get(x_col) is not None)
+    is_y_numeric = _is_numeric_col(y_col)
+    is_x_numeric = _is_numeric_col(x_col)
 
     # User explicitly requested scatter or bubble, or two numeric columns
     if any(k in q_lower for k in ["scatter", "correlation", "bubble", "vs", "versus"]) and is_x_numeric and is_y_numeric:

@@ -1,16 +1,29 @@
-# Git and system files
+# Git and editor/agent metadata
 .git
 .gitignore
 .vscode
 .agents
 .gemini
 
-# Python bytecode and environments
+# Environment secrets (passed via runtime env / env_file, never baked into images)
+.env
+.env.*
+backend/.env
+backend/.env.*
+frontend/.env
+frontend/.env.*
+!backend/.env.example
+!frontend/.env.example
+
+# Python bytecode and virtual environments
 __pycache__
+**/__pycache__
 *.pyc
 *.pyo
 *.pyd
 .Python
+.venv
+venv
 backend/.venv
 backend/venv
 env/
@@ -18,25 +31,24 @@ build/
 dist/
 *.egg-info
 
-# Frontend build and dependencies
-frontend/node_modules
+# Frontend build outputs and dependencies
+node_modules
+**/node_modules
+.next
+**/.next
 frontend/dist
 frontend/.vite
+frontend-next
 
-# Local database and lakes (persistent volumes should be mounted, not baked in)
-backend/data_lake/raw/*
-backend/data_lake/processed/*
-backend/data_lake/metadata/*.db
-data_lake/raw/*
-data_lake/processed/*
-data_lake/metadata/*.db
+# Local data lake and SQLite databases (mounted at runtime via volumes)
+data_lake
+backend/data_lake
 
-# Documentation and tests logs
+# Logs and coverage artifacts
 *.log
 .coverage
 htmlcov/
 
-# Architecture documents
+# Internal architecture documents
 *ARCHITECTURE.html
-ARCHITECARCHITECTURE.html
 ARCHITECTURE.html
