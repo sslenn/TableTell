@@ -31,7 +31,6 @@ export default function proxy(
     },
     {
       publishableKey,
-      secretKey,
       signInUrl: "/sign-in",
       signUpUrl: "/sign-up",
     }
