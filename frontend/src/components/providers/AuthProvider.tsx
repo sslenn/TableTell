@@ -26,7 +26,13 @@ async function RuntimeClerkProvider({ children }: { children: ReactNode }) {
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   return (
-    <Suspense fallback={<>{children}</>}>
+    <Suspense
+      fallback={
+        <div className="flex min-h-screen w-full items-center justify-center bg-[#F8FAFC] text-sm font-medium text-[#475569]">
+          Loading TableTell…
+        </div>
+      }
+    >
       <RuntimeClerkProvider>{children}</RuntimeClerkProvider>
     </Suspense>
   );

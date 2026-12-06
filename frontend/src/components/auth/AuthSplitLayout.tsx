@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { SignIn, SignUp } from "@clerk/nextjs";
+import { ClerkLoaded, ClerkLoading, SignIn, SignUp } from "@clerk/nextjs";
 import {
   ArrowDown,
   ArrowRight,
@@ -450,23 +450,32 @@ export function AuthSplitLayout({ mode, hasClerkKey }: AuthSplitLayoutProps) {
 
         {hasClerkKey ? (
           <div className="mt-7 w-full">
-            {isSignIn ? (
-              <SignIn
-                appearance={CLERK_APPEARANCE}
-                routing="path"
-                path="/sign-in"
-                signUpUrl="/sign-up"
-                fallbackRedirectUrl="/datasets"
-              />
-            ) : (
-              <SignUp
-                appearance={CLERK_APPEARANCE}
-                routing="path"
-                path="/sign-up"
-                signInUrl="/sign-in"
-                fallbackRedirectUrl="/datasets"
-              />
-            )}
+            <ClerkLoading>
+              <div className="space-y-3 animate-pulse">
+                <div className="h-11 w-full rounded-xl bg-[#E7E5E4]/70" />
+                <div className="h-11 w-full rounded-xl bg-[#E7E5E4]/70" />
+                <div className="h-12 w-full rounded-full bg-[#141210]/15" />
+              </div>
+            </ClerkLoading>
+            <ClerkLoaded>
+              {isSignIn ? (
+                <SignIn
+                  appearance={CLERK_APPEARANCE}
+                  routing="path"
+                  path="/sign-in"
+                  signUpUrl="/sign-up"
+                  fallbackRedirectUrl="/datasets"
+                />
+              ) : (
+                <SignUp
+                  appearance={CLERK_APPEARANCE}
+                  routing="path"
+                  path="/sign-up"
+                  signInUrl="/sign-in"
+                  fallbackRedirectUrl="/datasets"
+                />
+              )}
+            </ClerkLoaded>
           </div>
         ) : (
           <div className="mt-7 w-full">
