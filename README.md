@@ -229,7 +229,7 @@ npm run build
 
 ---
 
-## License
+## Copyright
 
-Distributed under the MIT License. See [`LICENSE`](./LICENSE) for details.
+Copyright © 2026 Sreylenn Seat. All rights reserved. TableTell is built for students, researchers, and non-profit teams to use; the source code is proprietary and not licensed for public redistribution or resale.
 
