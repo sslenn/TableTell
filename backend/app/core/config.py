@@ -1,6 +1,9 @@
+import json
 import os
 from pathlib import Path
-from pydantic_settings import BaseSettings
+from typing import Annotated, Any
+from pydantic import field_validator
+from pydantic_settings import BaseSettings, NoDecode
 
 class Settings(BaseSettings):
     PROJECT_NAME: str = "TableTell API"
@@ -49,15 +52,33 @@ class Settings(BaseSettings):
     CLERK_ISSUER: str = os.getenv("CLERK_ISSUER", "")
     ENVIRONMENT: str = os.getenv("ENVIRONMENT", "development")
 
-    # CORS Origins (allow React Vite dev, Next.js, Streamlit, plus comma-separated CORS_ORIGINS env var)
-    CORS_ORIGINS: list[str] = [
-        origin.strip()
-        for origin in os.getenv(
-            "CORS_ORIGINS",
-            "http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000,http://127.0.0.1:3000,http://localhost:8501",
-        ).split(",")
-        if origin.strip()
+    # CORS Origins (accepts comma-separated string or JSON array from env vars)
+    CORS_ORIGINS: Annotated[list[str], NoDecode] = [
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+        "http://localhost:8501",
     ]
+
+    @field_validator("CORS_ORIGINS", mode="before")
+    @classmethod
+    def parse_cors_origins(cls, v: Any) -> list[str]:
+        if isinstance(v, list):
+            return [str(o).strip() for o in v if str(o).strip()]
+        if isinstance(v, str):
+            raw = v.strip()
+            if not raw:
+                return []
+            if raw.startswith("["):
+                try:
+                    parsed = json.loads(raw)
+                    if isinstance(parsed, list):
+                        return [str(o).strip() for o in parsed if str(o).strip()]
+                except json.JSONDecodeError:
+                    pass
+            return [o.strip() for o in raw.split(",") if o.strip()]
+        return []
 
     class Config:
         env_file = [
