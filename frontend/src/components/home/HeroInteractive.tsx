@@ -1,17 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
-  ArrowRight,
   ArrowUp,
-  CheckCircle2,
-  ChevronDown,
-  ChevronUp,
-  Database,
   ShieldCheck,
-  Terminal,
   Wand2,
 } from "lucide-react";
 import { TableTellMark } from "@/components/brand/TableTellMark";
@@ -411,21 +405,9 @@ function matchScenarioFromPrompt(input: string, fallbackId: string): string {
 }
 
 export function HeroInteractive() {
+  const router = useRouter();
   const [activeId, setActiveId] = useState<string>(SCENARIOS[0].id);
   const [promptInput, setPromptInput] = useState<string>("");
-  const [submittedPrompt, setSubmittedPrompt] = useState<string | null>(null);
-  const [previewOpen, setPreviewOpen] = useState<boolean>(true);
-  const [isRunning, setIsRunning] = useState<boolean>(false);
-  const [dataMode, setDataMode] = useState<"raw" | "clean">("clean");
-  const runTimerRef = useRef<number | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (runTimerRef.current !== null) {
-        window.clearTimeout(runTimerRef.current);
-      }
-    };
-  }, []);
 
   // Typewriter placeholder animation when promptInput is empty
   const [phraseIdx, setPhraseIdx] = useState<number>(0);
@@ -473,33 +455,13 @@ export function HeroInteractive() {
     return () => window.clearTimeout(timer);
   }, [charIdx, currentPhrase.length, isDeleting, promptInput.length]);
 
-  function triggerScenarioRun(targetId: string, promptText: string | null) {
-    if (runTimerRef.current !== null) {
-      window.clearTimeout(runTimerRef.current);
-    }
-    setActiveId(targetId);
-    setSubmittedPrompt(promptText);
-    setPreviewOpen(true);
-    setIsRunning(true);
-    runTimerRef.current = window.setTimeout(() => {
-      setIsRunning(false);
-      runTimerRef.current = null;
-    }, 240);
-  }
-
   function handleSelectScenario(item: DemoScenario) {
+    setActiveId(item.id);
     setPromptInput(item.prompt);
-    triggerScenarioRun(item.id, item.prompt);
   }
 
   function handleRunPrompt() {
-    const trimmed = promptInput.trim();
-    const matchedId = trimmed
-      ? matchScenarioFromPrompt(trimmed, activeId)
-      : activeId;
-    const matchedScenario =
-      SCENARIOS.find((s) => s.id === matchedId) ?? scenario;
-    triggerScenarioRun(matchedScenario.id, trimmed || matchedScenario.prompt);
+    router.push("/studio");
   }
 
   function handleKeyDown(event: React.KeyboardEvent<HTMLTextAreaElement>) {
@@ -508,8 +470,6 @@ export function HeroInteractive() {
       handleRunPrompt();
     }
   }
-
-  const activeQueryLabel = submittedPrompt ?? scenario.prompt;
 
   return (
     <section
@@ -635,237 +595,19 @@ export function HeroInteractive() {
               <kbd className="rounded-md border border-[#E7E5E4] bg-[#F8F7F4] px-1.5 py-0.5 font-mono text-[11px] font-medium text-[#57534E]">
                 ↵ Enter
               </kbd>
-              <span>to run</span>
-              <span className="hidden text-[#D6D3D1] sm:inline">·</span>
-              <button
-                type="button"
-                onClick={() => setPreviewOpen((prev) => !prev)}
-                className="hidden cursor-pointer items-center gap-1 font-medium text-[#57534E] transition-colors hover:text-[#141210] sm:inline-flex"
-              >
-                <span>{previewOpen ? "Hide trace" : "Show trace"}</span>
-                {previewOpen ? (
-                  <ChevronUp className="h-3.5 w-3.5" />
-                ) : (
-                  <ChevronDown className="h-3.5 w-3.5" />
-                )}
-              </button>
+              <span>to open Studio</span>
             </div>
 
             <button
               type="button"
               onClick={handleRunPrompt}
-              aria-label="Run TableTell query preview"
+              aria-label="Open TableTell Studio"
               className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#1C1917] text-white transition-all hover:bg-[#D97706] active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D97706] focus-visible:ring-offset-2"
             >
               <ArrowUp className="h-4 w-4 stroke-[2.25]" />
             </button>
           </div>
         </div>
-
-        {/* Interactive Output Preview */}
-        {previewOpen && (
-          <div
-            className={cn(
-              "mt-4 overflow-hidden rounded-[20px] border border-[#E7E5E4] bg-white shadow-[0_16px_44px_-24px_rgba(20,18,16,0.18)] transition-opacity duration-200",
-              isRunning && "opacity-75"
-            )}
-          >
-            {/* Compact query echo header */}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E7E5E4] bg-[#F8F7F4] px-5 py-2.5 text-xs">
-              <span className="truncate font-medium text-[#141210]">
-                {activeQueryLabel}
-              </span>
-              <span
-                className={cn(
-                  "inline-flex shrink-0 items-center gap-1.5 font-mono text-[11px]",
-                  dataMode === "raw" ? "text-red-700" : "text-[#059669]"
-                )}
-              >
-                <span
-                  className={cn(
-                    "inline-block h-1.5 w-1.5 rounded-full",
-                    dataMode === "raw" ? "bg-red-500" : "bg-[#059669]"
-                  )}
-                />
-                {isRunning
-                  ? "executing..."
-                  : dataMode === "raw"
-                    ? "unverified raw csv"
-                    : "verified answer"}
-              </span>
-            </div>
-
-            {/* Raw CSV <-> Cleaned Parquet v2 toggle */}
-            <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[#E7E5E4] bg-white px-5 py-3">
-              <span className="truncate font-mono text-[11.5px] font-semibold text-[#141210]">
-                {dataMode === "raw"
-                  ? (RAW_BY_ID[scenario.id] ?? RAW_BY_ID.churn).file
-                  : `${scenario.dataset} (${scenario.version})`}
-              </span>
-              <div
-                role="tablist"
-                aria-label="Compare raw CSV against cleaned Parquet"
-                className="inline-flex rounded-full border border-[#E7E5E4] bg-[#F8F7F4] p-1"
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={dataMode === "raw"}
-                  onClick={() => setDataMode("raw")}
-                  className={cn(
-                    "inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-[11.5px] font-semibold transition-all",
-                    dataMode === "raw"
-                      ? "bg-[#1C1917] text-white shadow-xs"
-                      : "text-[#57534E] hover:text-[#141210]"
-                  )}
-                >
-                  <span className="h-2 w-2 rounded-full bg-red-500" />
-                  <span>Raw CSV · {RAW_SCORE}/100</span>
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={dataMode === "clean"}
-                  onClick={() => setDataMode("clean")}
-                  className={cn(
-                    "inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-[11.5px] font-semibold transition-all",
-                    dataMode === "clean"
-                      ? "bg-[#1C1917] text-white shadow-xs"
-                      : "text-[#57534E] hover:text-[#141210]"
-                  )}
-                >
-                  <Wand2 className="h-3 w-3 text-amber-400" />
-                  <span>Cleaned Parquet v2 · {scenario.qualityScore}/100</span>
-                </button>
-              </div>
-            </div>
-
-            {dataMode === "raw" ? (
-              <RawPreview
-                raw={RAW_BY_ID[scenario.id] ?? RAW_BY_ID.churn}
-                onSwitchToClean={() => setDataMode("clean")}
-              />
-            ) : (
-              <>
-            {/* 3-step horizontal pipeline strip */}
-            <div className="grid border-b border-[#E7E5E4] bg-white text-xs sm:grid-cols-3">
-              <div className="flex items-start gap-2.5 border-b border-[#E7E5E4] px-4 py-3.5 sm:border-r sm:border-b-0">
-                <Database className="mt-0.5 h-4 w-4 shrink-0 text-[#D97706]" />
-                <div className="min-w-0">
-                  <div className="font-semibold text-[#141210]">
-                    1. Catalog matched
-                  </div>
-                  <div className="truncate font-mono text-[11px] text-[#78716C]">
-                    {scenario.dataset} ({scenario.rows})
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex items-start gap-2.5 border-b border-[#E7E5E4] px-4 py-3.5 sm:border-r sm:border-b-0">
-                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#059669]" />
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5 font-semibold text-[#141210]">
-                    <span>2. Quality verified</span>
-                    <span className="rounded bg-[#ECFDF5] px-1.5 py-0.5 font-mono text-[11px] text-[#059669]">
-                      {scenario.qualityScore}/100
-                    </span>
-                  </div>
-                  <div className="truncate text-[11px] text-[#78716C]">
-                    {scenario.qualityNote}
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex items-start gap-2.5 px-4 py-3.5">
-                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#059669]" />
-                <div className="min-w-0">
-                  <div className="font-semibold text-[#141210]">
-                    3. DuckDB executed
-                  </div>
-                  <div className="font-mono text-[11px] text-[#78716C]">
-                    {scenario.version} · {scenario.durationMs}ms
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* 2-column split: Dark charcoal SQL on left, Metric + Amber Bars on right */}
-            <div className="grid lg:grid-cols-12">
-              <div className="border-b border-[#E7E5E4] bg-[#141210] p-5 text-left lg:col-span-6 lg:border-r lg:border-b-0">
-                <div className="mb-3 flex items-center justify-between text-xs text-stone-400">
-                  <span className="inline-flex items-center gap-1.5 font-medium text-stone-200">
-                    <Terminal className="h-3.5 w-3.5 text-amber-400" />
-                    Generated DuckDB SQL
-                  </span>
-                  <span className="font-mono text-[11px] text-emerald-400">
-                    read-only validated
-                  </span>
-                </div>
-                <pre className="overflow-x-auto font-mono text-[12px] leading-relaxed text-stone-200">
-                  <code>{scenario.sql}</code>
-                </pre>
-              </div>
-
-              <div className="flex flex-col justify-between p-5 text-left lg:col-span-6">
-                <div>
-                  <div className="mb-4 flex items-baseline justify-between gap-4 border-b border-[#E7E5E4] pb-3.5">
-                    <div>
-                      <div className="text-xs font-medium text-[#78716C]">
-                        {scenario.headlineMetric.label}
-                      </div>
-                      <div className="mt-0.5 text-2xl font-bold tracking-tight text-[#141210]">
-                        {scenario.headlineMetric.value}
-                      </div>
-                    </div>
-                    <p className="max-w-[200px] text-right text-xs leading-relaxed text-[#57534E]">
-                      {scenario.headlineMetric.detail}
-                    </p>
-                  </div>
-
-                  <div className="space-y-2.5">
-                    {scenario.bars.map((bar) => (
-                      <div key={bar.label} className="space-y-1">
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="font-medium text-[#141210]">
-                            {bar.label}
-                          </span>
-                          <span className="font-mono font-medium text-[#57534E]">
-                            {bar.value}
-                          </span>
-                        </div>
-                        <div className="h-2 w-full overflow-hidden rounded-full bg-[#F8F7F4]">
-                          <div
-                            className="h-full rounded-full bg-[#D97706] transition-all duration-300"
-                            style={{ width: `${bar.pct}%` }}
-                          />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="mt-4 flex items-center justify-between border-t border-[#E7E5E4]/80 pt-3">
-                  <button
-                    type="button"
-                    onClick={() => setDataMode("raw")}
-                    className="cursor-pointer text-xs font-medium text-[#78716C] transition-colors hover:text-[#141210]"
-                  >
-                    ← Compare Raw CSV
-                  </button>
-                  <Link
-                    href="/studio"
-                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#B45309] transition-colors hover:text-[#141210]"
-                  >
-                    <span>Try in Studio</span>
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </Link>
-                </div>
-              </div>
-            </div>
-              </>
-            )}
-          </div>
-        )}
       </div>
 
         {/* Trust Micro-line */}
