@@ -10,6 +10,8 @@ export function getServerClerkPublishableKey(): string {
   if (pub) return pub;
   const fallback = env["CLERK_PUBLISHABLE_KEY"]?.trim();
   if (fallback) return fallback;
+  const viteFallback = env["VITE_CLERK_PUBLISHABLE_KEY"]?.trim();
+  if (viteFallback) return viteFallback;
   return "";
 }
 

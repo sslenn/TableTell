@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { UserButton, useAuth } from "@clerk/nextjs";
 import {
   Database,
@@ -28,6 +28,19 @@ import { cn } from "@/lib/utils";
 const CLERK_ENABLED = Boolean(
   process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY?.trim()
 );
+
+function ClerkWorkspaceGuard() {
+  const { isLoaded, isSignedIn } = useAuth();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (isLoaded && !isSignedIn) {
+      router.replace("/sign-in");
+    }
+  }, [isLoaded, isSignedIn, router]);
+
+  return null;
+}
 
 function ClerkWorkspaceUser() {
   const { isSignedIn } = useAuth();
@@ -419,6 +432,7 @@ export function WorkspaceShell({
 
   return (
     <div className="flex min-h-screen bg-[#F8FAFC] text-[#0F172A]">
+      {isClerkEnabled && <ClerkWorkspaceGuard />}
       {/* Desktop Collapsible Sidebar */}
       <aside
         className={cn(
