@@ -2,59 +2,75 @@ import {
   BarChart3,
   Database,
   FileSpreadsheet,
+  FileText,
   GitBranch,
+  HardDrive,
+  KeyRound,
   Layers,
   Lock,
+  ScanSearch,
   ShieldCheck,
   Wand2,
 } from "lucide-react";
 
 const MARQUEE_ITEMS = [
-  { label: "CSV & Excel Ingestion", icon: FileSpreadsheet },
+  { label: "CSV Ingestion", icon: FileText },
+  { label: "Excel (.xlsx)", icon: FileSpreadsheet },
   { label: "Apache Parquet", icon: Layers },
   { label: "DuckDB Engine", icon: Database },
-  { label: "Automated Data Quality", icon: ShieldCheck },
+  { label: "Schema Inference", icon: ScanSearch },
+  { label: "Quality Health Score", icon: ShieldCheck },
   { label: "One-Click Cleaning", icon: Wand2 },
   { label: "Read-Only SQL Guard", icon: Lock },
   { label: "Versioned Catalog", icon: GitBranch },
   { label: "Distribution Profiler", icon: BarChart3 },
-];
+  { label: "BYOK Gemini", icon: KeyRound },
+  { label: "Local Privacy", icon: HardDrive },
+] as const;
 
 export function CapabilityMarquee() {
-  const doubled = [...MARQUEE_ITEMS, ...MARQUEE_ITEMS];
-
   return (
-    <div className="mx-auto mt-16 max-w-6xl pt-4">
-      <p className="text-center text-sm font-medium tracking-tight text-ink sm:text-[15px]">
-        Everything your tables need from upload to verified SQL
-      </p>
+    <section className="w-full overflow-hidden bg-white py-10">
+      <h2 className="mb-9 px-6 text-center text-[20px] font-bold tracking-[-0.015em] text-[#141210]">
+        Built for the formats and workflows your tables run on
+      </h2>
 
-      <div
-        className="tt-marquee-wrap relative mt-7 overflow-hidden py-2"
-        style={{
-          maskImage:
-            "linear-gradient(to right, transparent 0%, black 12%, black 88%, transparent 100%)",
-          WebkitMaskImage:
-            "linear-gradient(to right, transparent 0%, black 12%, black 88%, transparent 100%)",
-        }}
-      >
-        <div className="tt-marquee-track flex w-max items-center gap-12">
-          {doubled.map((item, idx) => {
-            const Icon = item.icon;
-            return (
-              <div
-                key={`${item.label}-${idx}`}
-                className="flex shrink-0 items-center gap-2.5 text-slate-400 transition-colors duration-200 hover:text-ink"
-              >
-                <Icon className="h-4 w-4 shrink-0 stroke-[1.75]" />
-                <span className="whitespace-nowrap text-[15px] font-semibold tracking-tight">
-                  {item.label}
-                </span>
-              </div>
-            );
-          })}
+      <div className="tt-marquee-wrap relative w-full overflow-hidden">
+        {/* 80px white edge fades */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 left-0 z-10 w-[80px] bg-gradient-to-r from-white to-transparent"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 right-0 z-10 w-[80px] bg-gradient-to-l from-white to-transparent"
+        />
+
+        <div className="tt-marquee-left flex w-max items-center">
+          {[0, 1].map((pass) => (
+            <div
+              key={pass}
+              aria-hidden={pass === 1 || undefined}
+              className="flex shrink-0 items-center"
+            >
+              {MARQUEE_ITEMS.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <div
+                    key={`${pass}-${item.label}`}
+                    className="group mx-7 flex h-[44px] shrink-0 items-center gap-2.5 text-[#78716C] transition-colors duration-200 hover:text-[#141210]"
+                  >
+                    <Icon className="h-[18px] w-[18px] shrink-0 stroke-[1.75] transition-colors duration-200 group-hover:text-[#D97706]" />
+                    <span className="whitespace-nowrap text-[15px] font-semibold tracking-tight">
+                      {item.label}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          ))}
         </div>
       </div>
-    </div>
+    </section>
   );
 }

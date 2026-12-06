@@ -9,6 +9,7 @@ import {
   Download,
   FileUp,
   History,
+  MessageSquareCode,
   Pencil,
   Search,
   ShieldCheck,
@@ -46,9 +47,19 @@ function formatSize(kb: number) {
 }
 
 function healthBadge(score: number) {
-  if (score >= 85) return "bg-verified-soft text-verified";
-  if (score >= 65) return "bg-accent-soft/70 text-signal-strong";
+  if (score >= 85) return "bg-[#ECFDF5] text-[#059669]";
+  if (score >= 65) return "bg-[#FEF3C7] text-[#B45309]";
   return "bg-red-50 text-red-700";
+}
+
+function healthDotClass(score: number) {
+  if (score >= 85) {
+    return "bg-[#059669] shadow-[0_0_0_3px_rgba(5,150,105,0.15)]";
+  }
+  if (score >= 65) {
+    return "bg-[#D97706] shadow-[0_0_0_3px_rgba(217,119,6,0.15)]";
+  }
+  return "bg-red-500 shadow-[0_0_0_3px_rgba(239,68,68,0.15)]";
 }
 
 export function CatalogView() {
@@ -129,6 +140,20 @@ export function CatalogView() {
     if (filter === "attention") return ds.data_health_score < 85;
     return true;
   });
+
+  // Top 4-Metric Stat Strip aggregates
+  const totalRows = datasets.reduce((sum, ds) => sum + ds.total_rows, 0);
+  const avgHealth =
+    datasets.length > 0
+      ? Math.round(
+          datasets.reduce((sum, ds) => sum + ds.data_health_score, 0) /
+            datasets.length
+        )
+      : null;
+  const totalVersions = datasets.reduce(
+    (sum, ds) => sum + (ds.current_version ?? 1),
+    0
+  );
 
   const handleUpload = async (file: File | undefined) => {
     if (!file) return;
@@ -269,15 +294,18 @@ export function CatalogView() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
-      {/* Header Row */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      {/* Editorial Header Row */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-ink">
+          <p className="text-[10px] font-extrabold uppercase tracking-[0.12em] text-[#D97706]">
+            PARQUET LAKEHOUSE
+          </p>
+          <h1 className="mt-1 text-[26px] font-normal tracking-[-0.02em] text-[#141210]">
             Data Catalog
           </h1>
-          <p className="mt-1 text-sm text-ink-secondary">
-            Manage versioned Parquet tables, inspect sample rows, and launch
-            quality audits.
+          <p className="mt-1 text-sm text-[#57534E]">
+            Manage immutable Parquet tables, inspect sample rows, and launch
+            automated quality audits.
           </p>
         </div>
 
@@ -293,11 +321,61 @@ export function CatalogView() {
             type="button"
             disabled={uploading}
             onClick={() => fileInputRef.current?.click()}
-            className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-accent-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/40 disabled:opacity-60 cursor-pointer"
+            className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-[#1C1917] px-5 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#292524] focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/40 disabled:opacity-60"
           >
-            <Upload className="h-4 w-4" />
-            <span>{uploading ? "Uploading…" : "Upload dataset"}</span>
+            <Upload className="h-3.5 w-3.5" />
+            <span>{uploading ? "Uploading…" : "Upload Dataset"}</span>
           </button>
+        </div>
+      </div>
+
+      {/* Top 4-Metric Stat Strip */}
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <div className="rounded-[20px] border border-[#E7E5E4] bg-white p-5">
+          <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#78716C]">
+            Tables
+          </div>
+          <div className="mt-2 font-mono text-[28px] font-normal leading-none text-[#141210] tabular-nums">
+            {datasets.length}
+          </div>
+        </div>
+
+        <div className="rounded-[20px] border border-[#E7E5E4] bg-white p-5">
+          <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#78716C]">
+            Total Rows
+          </div>
+          <div className="mt-2 font-mono text-[28px] font-normal leading-none text-[#141210] tabular-nums">
+            {totalRows.toLocaleString()}
+          </div>
+        </div>
+
+        <div className="rounded-[20px] border border-[#E7E5E4] bg-white p-5">
+          <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#78716C]">
+            Avg Health Score
+          </div>
+          <div
+            className={cn(
+              "mt-2 font-mono text-[28px] font-normal leading-none tabular-nums",
+              avgHealth === null
+                ? "text-[#78716C]"
+                : avgHealth >= 85
+                  ? "text-[#059669]"
+                  : avgHealth >= 65
+                    ? "text-[#D97706]"
+                    : "text-red-600"
+            )}
+          >
+            {avgHealth === null ? "—" : `${avgHealth}/100`}
+          </div>
+        </div>
+
+        <div className="rounded-[20px] border border-[#E7E5E4] bg-white p-5">
+          <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#78716C]">
+            Parquet Versions
+          </div>
+          <div className="mt-2 font-mono text-[28px] font-normal leading-none text-[#141210] tabular-nums">
+            {totalVersions}
+          </div>
         </div>
       </div>
 
@@ -306,10 +384,10 @@ export function CatalogView() {
         <div
           role="status"
           className={cn(
-            "flex flex-col gap-3 rounded-xl border px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between",
+            "flex flex-col gap-3 rounded-[16px] border px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between",
             error || banner?.tone === "err"
               ? "border-red-200 bg-red-50 text-red-800"
-              : "border-emerald-200 bg-verified-soft text-emerald-900"
+              : "border-emerald-200 bg-[#ECFDF5] text-emerald-900"
           )}
         >
           <div className="space-y-1.5">
@@ -323,18 +401,18 @@ export function CatalogView() {
                   <Terminal className="h-3.5 w-3.5 shrink-0" />
                   Start the local backend:
                 </span>
-                <span className="inline-flex items-center gap-1.5 rounded-md border border-red-200/80 bg-white/90 px-2 py-0.5 font-mono text-[11px] text-ink">
+                <span className="inline-flex items-center gap-1.5 rounded-md border border-red-200/80 bg-white/90 px-2 py-0.5 font-mono text-[11px] text-[#141210]">
                   <code>{BACKEND_START_CMD}</code>
                   <button
                     type="button"
                     onClick={() => void handleCopyCommand()}
                     aria-label="Copy backend start command"
-                    className="inline-flex items-center gap-1 rounded px-1 py-0.5 text-[11px] font-sans font-medium text-ink-secondary transition-colors hover:bg-subtle hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/40 cursor-pointer"
+                    className="inline-flex cursor-pointer items-center gap-1 rounded px-1 py-0.5 font-sans text-[11px] font-medium text-[#57534E] transition-colors hover:bg-[#F8F7F4] hover:text-[#141210] focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/40"
                   >
                     {copiedCmd ? (
                       <>
-                        <Check className="h-3 w-3 text-verified" />
-                        <span className="text-verified">Copied</span>
+                        <Check className="h-3 w-3 text-[#059669]" />
+                        <span className="text-[#059669]">Copied</span>
                       </>
                     ) : (
                       <>
@@ -351,7 +429,7 @@ export function CatalogView() {
             <button
               type="button"
               onClick={() => void refreshDatasets()}
-              className="shrink-0 self-start rounded-md border border-red-200 bg-white px-2.5 py-1 text-xs font-semibold text-red-800 transition-colors hover:bg-red-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/40 sm:self-center cursor-pointer"
+              className="shrink-0 cursor-pointer self-start rounded-full border border-red-200 bg-white px-3 py-1 text-xs font-semibold text-red-800 transition-colors hover:bg-red-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/40 sm:self-center"
             >
               Retry
             </button>
@@ -360,7 +438,7 @@ export function CatalogView() {
               type="button"
               onClick={() => setBanner(null)}
               aria-label="Dismiss notification"
-              className="self-end rounded p-1 transition-colors hover:bg-black/5 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/40 sm:self-center cursor-pointer"
+              className="cursor-pointer self-end rounded-full p-1 transition-colors hover:bg-black/5 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/40 sm:self-center"
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -371,21 +449,21 @@ export function CatalogView() {
       {/* Search & Filter Bar */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="relative max-w-sm flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
+          <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#78716C]" />
           <input
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Filter tables by name or file…"
-            className="w-full rounded-lg border border-line bg-canvas py-2 pl-9 pr-3 text-sm text-ink placeholder:text-ink-muted focus:border-signal focus:outline-none focus:ring-2 focus:ring-signal/25"
+            className="w-full rounded-full border border-[#E7E5E4] bg-white py-2 pr-4 pl-10 text-sm text-[#141210] placeholder:text-[#78716C] focus:border-[#D97706] focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/40"
           />
         </div>
 
-        <div className="inline-flex rounded-lg border border-line bg-subtle p-0.5 text-xs font-medium">
+        <div className="inline-flex rounded-full border border-[#E7E5E4] bg-[#F8F7F4] p-1 text-xs font-medium">
           {(
             [
               ["all", "All tables"],
-              ["healthy", "Healthy (85+)"],
+              ["healthy", "Healthy 85+"],
               ["attention", "Needs review"],
             ] as const
           ).map(([id, label]) => (
@@ -394,10 +472,10 @@ export function CatalogView() {
               type="button"
               onClick={() => setFilter(id)}
               className={cn(
-                "rounded-md px-3 py-1.5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/40 cursor-pointer",
+                "cursor-pointer rounded-full px-3.5 py-1.5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/40",
                 filter === id
-                  ? "bg-canvas text-ink shadow-2xs"
-                  : "text-ink-secondary hover:text-ink"
+                  ? "bg-white font-semibold text-[#141210] shadow-2xs"
+                  : "text-[#57534E] hover:text-[#141210]"
               )}
             >
               {label}
@@ -413,32 +491,33 @@ export function CatalogView() {
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
         className={cn(
-          "relative overflow-hidden rounded-xl border bg-canvas transition-colors",
+          "relative overflow-hidden rounded-[20px] border bg-white transition-colors",
           isDragging
-            ? "border-signal ring-2 ring-signal/25 bg-accent-soft/20"
-            : "border-line"
+            ? "border-[#D97706] bg-[#FFFBEB]/40 ring-2 ring-[#D97706]/25"
+            : "border-[#E7E5E4]"
         )}
       >
         {isDragging && datasets.length > 0 && (
-          <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-canvas/90 backdrop-blur-[1px]">
-            <div className="flex flex-col items-center gap-2 rounded-xl border-2 border-dashed border-signal bg-accent-soft/45 px-8 py-6 text-center">
-              <FileUp className="h-7 w-7 text-signal" />
-              <p className="text-sm font-semibold text-ink">
+          <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-white/90 backdrop-blur-[1px]">
+            <div className="flex flex-col items-center gap-2 rounded-[20px] border-2 border-dashed border-[#D97706] bg-[#FEF3C7]/45 px-8 py-6 text-center">
+              <FileUp className="h-7 w-7 text-[#D97706]" />
+              <p className="text-sm font-semibold text-[#141210]">
                 Drop file to upload into Parquet lakehouse
               </p>
-              <p className="text-xs text-ink-secondary">
+              <p className="text-xs text-[#57534E]">
                 Supports CSV, Excel (.xlsx, .xls), and Parquet
               </p>
             </div>
           </div>
         )}
+
         {loading && datasets.length === 0 ? (
-          <div className="divide-y divide-line">
+          <div className="divide-y divide-[#E7E5E4]">
             {[0, 1, 2, 3].map((i) => (
               <div key={i} className="flex items-center gap-4 px-5 py-4">
-                <div className="h-4 w-48 rounded bg-line/70 animate-pulse" />
-                <div className="ml-auto h-4 w-24 rounded bg-line/60 animate-pulse" />
-                <div className="h-4 w-16 rounded bg-line/60 animate-pulse" />
+                <div className="h-4 w-48 animate-pulse rounded bg-[#E7E5E4]/70" />
+                <div className="ml-auto h-4 w-24 animate-pulse rounded bg-[#E7E5E4]/60" />
+                <div className="h-4 w-16 animate-pulse rounded bg-[#E7E5E4]/60" />
               </div>
             ))}
           </div>
@@ -456,33 +535,33 @@ export function CatalogView() {
                   }
                 }}
                 className={cn(
-                  "flex flex-col items-center justify-center rounded-xl border-2 border-dashed px-6 py-12 text-center transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/40 cursor-pointer",
+                  "flex cursor-pointer flex-col items-center justify-center rounded-[16px] border-2 border-dashed px-6 py-12 text-center transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/40",
                   isDragging
-                    ? "border-signal bg-accent-soft/45"
-                    : "border-line-strong bg-subtle/50 hover:border-signal/60 hover:bg-subtle"
+                    ? "border-[#D97706] bg-[#FEF3C7]/45"
+                    : "border-[#D6D3D1] bg-[#F8F7F4]/60 hover:border-[#D97706]/60 hover:bg-[#FFFBEB]/40"
                 )}
               >
                 <div
                   className={cn(
                     "flex h-11 w-11 items-center justify-center rounded-full border transition-colors",
                     isDragging
-                      ? "border-signal/30 bg-accent-soft text-signal"
-                      : "border-line bg-canvas text-ink-muted"
+                      ? "border-[#D97706]/30 bg-[#FEF3C7] text-[#D97706]"
+                      : "border-[#E7E5E4] bg-white text-[#78716C]"
                   )}
                 >
                   <FileUp className="h-5 w-5" />
                 </div>
-                <p className="mt-3 text-sm font-semibold text-ink">
+                <p className="mt-3 text-sm font-semibold text-[#141210]">
                   {isDragging
                     ? "Drop your dataset to upload"
                     : "No datasets in your lakehouse yet"}
                 </p>
-                <p className="mt-1 max-w-md text-xs leading-relaxed text-ink-muted">
+                <p className="mt-1 max-w-md text-xs leading-relaxed text-[#78716C]">
                   Drag and drop a CSV, Excel, or Parquet file here, or click to
                   browse. TableTell will infer its schema and run a Data Quality
                   audit.
                 </p>
-                <span className="mt-4 inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-accent-hover">
+                <span className="mt-4 inline-flex items-center gap-2 rounded-full bg-[#1C1917] px-5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#292524]">
                   <Upload className="h-3.5 w-3.5" />
                   {uploading ? "Uploading…" : "Upload first dataset"}
                 </span>
@@ -490,10 +569,10 @@ export function CatalogView() {
             </div>
           ) : (
             <div className="px-6 py-14 text-center">
-              <p className="text-sm font-medium text-ink">
+              <p className="text-sm font-medium text-[#141210]">
                 No tables match your filter
               </p>
-              <p className="mt-1 text-xs text-ink-muted">
+              <p className="mt-1 text-xs text-[#78716C]">
                 Try clearing the search query or switching back to All tables.
               </p>
             </div>
@@ -502,17 +581,17 @@ export function CatalogView() {
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-left text-sm">
               <thead>
-                <tr className="border-b border-line bg-subtle text-xs font-medium text-ink-muted">
-                  <th className="px-5 py-3">Table</th>
-                  <th className="px-4 py-3 text-right">Rows</th>
-                  <th className="px-4 py-3 text-right">Cols</th>
-                  <th className="px-4 py-3 text-right">Size</th>
-                  <th className="px-4 py-3 text-center">Version</th>
-                  <th className="px-4 py-3 text-center">Quality</th>
-                  <th className="px-5 py-3 text-right">Actions</th>
+                <tr className="border-b border-[#E7E5E4] bg-[#F8F7F4]/70 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#78716C]">
+                  <th className="px-5 py-3.5">Table</th>
+                  <th className="px-4 py-3.5 text-right">Rows</th>
+                  <th className="px-4 py-3.5 text-right">Cols</th>
+                  <th className="px-4 py-3.5 text-right">Size</th>
+                  <th className="px-4 py-3.5 text-center">Version</th>
+                  <th className="px-4 py-3.5 text-center">Quality</th>
+                  <th className="px-5 py-3.5 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-line">
+              <tbody className="divide-y divide-[#E7E5E4]">
                 {filtered.map((ds) => {
                   const selected = ds.dataset_id === activeDatasetId;
                   const isRenaming = renamingId === ds.dataset_id;
@@ -524,8 +603,8 @@ export function CatalogView() {
                       key={ds.dataset_id}
                       onClick={() => setActiveDatasetId(ds.dataset_id)}
                       className={cn(
-                        "transition-colors duration-150 cursor-pointer",
-                        selected ? "bg-accent-soft/45" : "hover:bg-subtle/60"
+                        "cursor-pointer transition-colors duration-150",
+                        selected ? "bg-[#FFFBEB]" : "hover:bg-[#F8F7F4]/70"
                       )}
                     >
                       <td className="px-5 py-3.5">
@@ -544,12 +623,12 @@ export function CatalogView() {
                                 if (e.key === "Escape") setRenamingId(null);
                               }}
                               autoFocus
-                              className="w-48 rounded border border-signal bg-canvas px-2 py-1 font-mono text-xs text-ink focus:outline-none focus:ring-2 focus:ring-signal/25"
+                              className="w-48 rounded-[10px] border border-[#D97706] bg-white px-2.5 py-1 font-mono text-xs text-[#141210] focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/40"
                             />
                             <button
                               type="button"
                               onClick={() => void handleRename(ds.dataset_id)}
-                              className="rounded bg-accent p-1 text-white transition-colors hover:bg-accent-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/40 cursor-pointer"
+                              className="cursor-pointer rounded-full bg-[#1C1917] p-1.5 text-white transition-colors hover:bg-[#292524] focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/40"
                               aria-label="Save name"
                             >
                               <Check className="h-3.5 w-3.5" />
@@ -557,35 +636,46 @@ export function CatalogView() {
                             <button
                               type="button"
                               onClick={() => setRenamingId(null)}
-                              className="rounded border border-line p-1 text-ink-muted transition-colors hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/40 cursor-pointer"
+                              className="cursor-pointer rounded-full border border-[#E7E5E4] bg-white p-1.5 text-[#78716C] transition-colors hover:text-[#141210] focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/40"
                               aria-label="Cancel rename"
                             >
                               <X className="h-3.5 w-3.5" />
                             </button>
                           </div>
                         ) : (
-                          <div>
-                            <div className="font-mono text-[13px] font-semibold text-ink">
-                              {ds.dataset_id}
-                            </div>
-                            <div className="mt-0.5 text-xs text-ink-muted">
-                              {ds.filename}
+                          <div className="flex items-start gap-2.5">
+                            <span
+                              aria-hidden="true"
+                              className={cn(
+                                "mt-1.5 h-2 w-2 shrink-0 rounded-full",
+                                healthDotClass(ds.data_health_score)
+                              )}
+                            />
+                            <div>
+                              <div className="font-mono text-[13px] font-semibold text-[#141210]">
+                                {ds.dataset_id}
+                              </div>
+                              <div className="mt-0.5 text-xs text-[#78716C]">
+                                {ds.filename}
+                              </div>
                             </div>
                           </div>
                         )}
                       </td>
 
-                      <td className="px-4 py-3.5 text-right font-mono text-xs text-ink tabular-nums">
+                      <td className="px-4 py-3.5 text-right font-mono text-xs text-[#141210] tabular-nums">
                         {ds.total_rows.toLocaleString()}
                       </td>
-                      <td className="px-4 py-3.5 text-right font-mono text-xs text-ink-secondary tabular-nums">
+                      <td className="px-4 py-3.5 text-right font-mono text-xs text-[#57534E] tabular-nums">
                         {ds.total_cols}
                       </td>
-                      <td className="px-4 py-3.5 text-right font-mono text-xs text-ink-secondary tabular-nums">
+                      <td className="px-4 py-3.5 text-right font-mono text-xs text-[#57534E] tabular-nums">
                         {formatSize(ds.size_kb)}
                       </td>
-                      <td className="px-4 py-3.5 text-center font-mono text-xs text-ink-secondary tabular-nums">
-                        v{ds.current_version ?? 1}
+                      <td className="px-4 py-3.5 text-center">
+                        <span className="rounded-full border border-[#E7E5E4] bg-[#F8F7F4] px-2.5 py-0.5 font-mono text-[11px] font-medium text-[#57534E] tabular-nums">
+                          v{ds.current_version ?? 1}
+                        </span>
                       </td>
                       <td className="px-4 py-3.5 text-center">
                         <span
@@ -604,32 +694,42 @@ export function CatalogView() {
                       >
                         {isConfirmingDelete ? (
                           <div className="inline-flex items-center gap-1.5">
-                            <span className="text-xs text-red-700">Delete?</span>
+                            <span className="text-xs font-medium text-red-700">
+                              Delete?
+                            </span>
                             <button
                               type="button"
                               disabled={isBusy}
                               onClick={() => void handleDelete(ds.dataset_id)}
-                              className="rounded bg-red-600 px-2 py-1 text-xs font-semibold text-white transition-colors hover:bg-red-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/40 cursor-pointer"
+                              className="cursor-pointer rounded-full bg-red-600 px-3 py-1 text-xs font-semibold text-white transition-colors hover:bg-red-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/40"
                             >
                               Confirm
                             </button>
                             <button
                               type="button"
                               onClick={() => setConfirmDeleteId(null)}
-                              className="rounded border border-line px-2 py-1 text-xs text-ink-secondary transition-colors hover:bg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/40 cursor-pointer"
+                              className="cursor-pointer rounded-full border border-[#E7E5E4] bg-white px-2.5 py-1 text-xs text-[#57534E] transition-colors hover:bg-[#F8F7F4] focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/40"
                             >
                               Cancel
                             </button>
                           </div>
                         ) : (
-                          <div className="inline-flex items-center gap-1">
+                          <div className="inline-flex items-center gap-1.5">
                             <Link
                               href="/audit"
                               onClick={() => setActiveDatasetId(ds.dataset_id)}
-                              className="inline-flex items-center gap-1 rounded-md border border-line bg-canvas px-2.5 py-1 text-xs font-medium text-ink transition-colors hover:border-line-strong hover:bg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/40"
+                              className="inline-flex items-center gap-1 rounded-full border border-[#E7E5E4] bg-white px-2.5 py-1 text-xs font-medium text-[#141210] transition-colors hover:border-[#D6D3D1] hover:bg-[#F8F7F4] focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/40"
                             >
-                              <ShieldCheck className="h-3.5 w-3.5 text-verified" />
+                              <ShieldCheck className="h-3.5 w-3.5 text-[#059669]" />
                               Audit
+                            </Link>
+                            <Link
+                              href="/studio"
+                              onClick={() => setActiveDatasetId(ds.dataset_id)}
+                              className="inline-flex items-center gap-1 rounded-full border border-[#E7E5E4] bg-white px-2.5 py-1 text-xs font-medium text-[#141210] transition-colors hover:border-[#D97706] hover:bg-[#FFFBEB] hover:text-[#B45309] focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/40"
+                            >
+                              <MessageSquareCode className="h-3.5 w-3.5 text-[#D97706]" />
+                              Ask
                             </Link>
                             <button
                               type="button"
@@ -638,7 +738,7 @@ export function CatalogView() {
                               onClick={() =>
                                 void handleExport(ds.dataset_id, "csv")
                               }
-                              className="rounded-md p-1.5 text-ink-muted transition-colors hover:bg-subtle hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/40 cursor-pointer"
+                              className="cursor-pointer rounded-full p-1.5 text-[#78716C] transition-colors hover:bg-[#F8F7F4] hover:text-[#141210] focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/40"
                             >
                               <Download className="h-3.5 w-3.5" />
                             </button>
@@ -650,7 +750,7 @@ export function CatalogView() {
                                 setRenamingId(ds.dataset_id);
                                 setRenameValue(ds.dataset_id);
                               }}
-                              className="rounded-md p-1.5 text-ink-muted transition-colors hover:bg-subtle hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/40 cursor-pointer"
+                              className="cursor-pointer rounded-full p-1.5 text-[#78716C] transition-colors hover:bg-[#F8F7F4] hover:text-[#141210] focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/40"
                             >
                               <Pencil className="h-3.5 w-3.5" />
                             </button>
@@ -659,7 +759,7 @@ export function CatalogView() {
                               disabled={isBusy}
                               title="Delete table"
                               onClick={() => setConfirmDeleteId(ds.dataset_id)}
-                              className="rounded-md p-1.5 text-ink-muted transition-colors hover:bg-red-50 hover:text-red-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/40 cursor-pointer"
+                              className="cursor-pointer rounded-full p-1.5 text-[#78716C] transition-colors hover:bg-red-50 hover:text-red-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/40"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
@@ -677,34 +777,34 @@ export function CatalogView() {
 
       {/* Selected Table Inspector: Sample Rows + Version Lineage */}
       {activeDataset && (
-        <section className="overflow-hidden rounded-xl border border-line bg-canvas">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-subtle px-5 py-3">
-            <div className="flex items-center gap-3">
-              <span className="font-mono text-xs font-semibold text-ink">
+        <section className="overflow-hidden rounded-[20px] border border-[#E7E5E4] bg-white">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E7E5E4] bg-[#F8F7F4]/70 px-5 py-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-[#141210]">
                 {activeDataset.dataset_id}
               </span>
-              <div className="inline-flex rounded-lg border border-line bg-canvas p-0.5 text-xs font-medium">
+              <div className="inline-flex rounded-full border border-[#E7E5E4] bg-white p-0.5 text-xs font-medium">
                 <button
                   type="button"
                   onClick={() => setInspectorTab("preview")}
                   className={cn(
-                    "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/40 cursor-pointer",
+                    "inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/40",
                     inspectorTab === "preview"
-                      ? "bg-subtle text-ink"
-                      : "text-ink-muted hover:text-ink"
+                      ? "bg-[#FEF3C7] font-semibold text-[#B45309]"
+                      : "text-[#78716C] hover:text-[#141210]"
                   )}
                 >
                   <Table2 className="h-3.5 w-3.5" />
-                  Sample rows
+                  Sample Rows
                 </button>
                 <button
                   type="button"
                   onClick={() => setInspectorTab("versions")}
                   className={cn(
-                    "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/40 cursor-pointer",
+                    "inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/40",
                     inspectorTab === "versions"
-                      ? "bg-subtle text-ink"
-                      : "text-ink-muted hover:text-ink"
+                      ? "bg-[#FEF3C7] font-semibold text-[#B45309]"
+                      : "text-[#78716C] hover:text-[#141210]"
                   )}
                 >
                   <History className="h-3.5 w-3.5" />
@@ -718,7 +818,7 @@ export function CatalogView() {
               onClick={() =>
                 void handleExport(activeDataset.dataset_id, "parquet")
               }
-              className="rounded px-1.5 py-0.5 text-xs font-medium text-signal-strong transition-colors hover:text-signal hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/40 cursor-pointer"
+              className="cursor-pointer rounded-full bg-[#FEF3C7] px-3 py-1 font-mono text-[11px] font-semibold text-[#B45309] transition-colors hover:bg-[#D97706] hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/40"
             >
               Download Parquet
             </button>
@@ -727,37 +827,40 @@ export function CatalogView() {
           {inspectorLoading ? (
             <div className="space-y-2 p-5">
               {[0, 1, 2].map((i) => (
-                <div key={i} className="h-6 rounded bg-line/60 animate-pulse" />
+                <div
+                  key={i}
+                  className="h-6 animate-pulse rounded bg-[#E7E5E4]/60"
+                />
               ))}
             </div>
           ) : inspectorTab === "preview" ? (
             preview && preview.columns.length > 0 ? (
               <div className="max-h-80 overflow-auto">
                 <table className="w-full border-collapse text-left font-mono text-xs">
-                  <thead className="sticky top-0 bg-subtle">
-                    <tr className="border-b border-line text-[11px] text-ink-muted">
+                  <thead className="sticky top-0 bg-[#F8F7F4]">
+                    <tr className="border-b border-[#E7E5E4] text-[10px] font-semibold uppercase tracking-[0.06em] text-[#78716C]">
                       {preview.columns.map((col) => (
                         <th
                           key={col}
-                          className="whitespace-nowrap px-4 py-2 font-medium"
+                          className="whitespace-nowrap px-4 py-2.5"
                         >
                           {col}
                         </th>
                       ))}
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-line">
+                  <tbody className="divide-y divide-[#E7E5E4]">
                     {preview.rows.map((row, idx) => (
-                      <tr key={idx} className="hover:bg-subtle/40">
+                      <tr key={idx} className="hover:bg-[#F8F7F4]/50">
                         {preview.columns.map((col) => {
                           const val = row[col];
                           return (
                             <td
                               key={col}
-                              className="max-w-[220px] truncate whitespace-nowrap px-4 py-2 text-ink-secondary tabular-nums"
+                              className="max-w-[220px] truncate whitespace-nowrap px-4 py-2 text-[#57534E] tabular-nums"
                             >
                               {val === null || val === undefined ? (
-                                <span className="text-ink-muted/60">null</span>
+                                <span className="text-[#78716C]/60">null</span>
                               ) : (
                                 String(val)
                               )}
@@ -770,37 +873,34 @@ export function CatalogView() {
                 </table>
               </div>
             ) : (
-              <div className="p-6 text-xs text-ink-muted">
+              <div className="p-6 text-xs text-[#78716C]">
                 No sample rows returned for this table.
               </div>
             )
           ) : versions.length > 0 ? (
-            <div className="divide-y divide-line">
+            <div className="divide-y divide-[#E7E5E4]">
               {versions.map((ver, i) => (
                 <div
                   key={ver.version ?? i}
-                  className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 text-xs"
+                  className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 text-xs"
                 >
                   <div className="flex items-center gap-3">
-                    <span className="rounded bg-subtle px-2 py-0.5 font-mono font-semibold text-ink border border-line">
+                    <span className="rounded-full border border-[#E7E5E4] bg-[#F8F7F4] px-2.5 py-0.5 font-mono font-semibold text-[#141210]">
                       v{ver.version}
                     </span>
-                    <span className="text-ink-secondary">
+                    <span className="text-[#57534E]">
                       {ver.description || "Parquet snapshot"}
                     </span>
                   </div>
-                  <div className="flex items-center gap-4 font-mono text-ink-muted tabular-nums">
+                  <div className="flex items-center gap-4 font-mono text-[#78716C] tabular-nums">
                     {ver.row_count !== undefined && (
                       <span>{ver.row_count.toLocaleString()} rows</span>
                     )}
                     {ver.health_score !== undefined && (
                       <span
                         className={cn(
-                          ver.health_score >= 85
-                            ? "text-verified"
-                            : ver.health_score >= 65
-                              ? "text-signal-strong"
-                              : "text-red-600"
+                          "rounded-full px-2 py-0.5 font-semibold",
+                          healthBadge(ver.health_score)
                         )}
                       >
                         Health {Math.round(ver.health_score)}/100
@@ -811,7 +911,7 @@ export function CatalogView() {
               ))}
             </div>
           ) : (
-            <div className="p-6 text-xs text-ink-muted">
+            <div className="p-6 text-xs text-[#78716C]">
               Only the initial version exists. Run a Data Quality cleaning plan
               to create a new cleaned Parquet snapshot.
             </div>

@@ -54,6 +54,76 @@ body {
   text-rendering: optimizeLegibility;
 }
 
+/* Hero diagonal light beams */
+@keyframes eb-drop {
+  0% {
+    bottom: -30%;
+  }
+  100% {
+    bottom: 110%;
+  }
+}
+
+.tt-hero-beam {
+  position: relative;
+  height: 100%;
+  width: 1px;
+  flex-shrink: 0;
+  background: rgba(217, 119, 6, 0.07);
+}
+
+.tt-hero-beam-active::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -30%;
+  width: 1px;
+  height: 200px;
+  background: linear-gradient(
+    to top,
+    rgba(217, 119, 6, 0) 0%,
+    rgba(217, 119, 6, 0.45) 75%,
+    rgba(245, 158, 11, 0.7) 100%
+  );
+  animation: eb-drop 6s linear infinite;
+  animation-delay: var(--beam-delay, 0ms);
+}
+
+/* Hero prompt typewriter cursor */
+@keyframes tt-cursor-blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0;
+  }
+}
+
+.tt-cursor-blink {
+  animation: tt-cursor-blink 1s step-end infinite;
+}
+
+/* Ambient amber card glow */
+@keyframes tt-glow-pulse {
+  0%,
+  100% {
+    box-shadow:
+      0 2px 10px rgba(20, 18, 16, 0.04),
+      0 14px 40px rgba(217, 119, 6, 0.08);
+  }
+  50% {
+    box-shadow:
+      0 4px 16px rgba(20, 18, 16, 0.06),
+      0 18px 56px rgba(217, 119, 6, 0.16);
+  }
+}
+
+.tt-glow-pulse {
+  animation: tt-glow-pulse 4s ease-in-out infinite;
+}
+
+/* Infinite marquee tracks */
 @keyframes tt-marquee {
   0% {
     transform: translateX(0);
@@ -63,11 +133,41 @@ body {
   }
 }
 
+@keyframes tt-marquee-left {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes tt-marquee-right {
+  0% {
+    transform: translateX(-50%);
+  }
+  100% {
+    transform: translateX(0);
+  }
+}
+
 .tt-marquee-track {
   animation: tt-marquee 32s linear infinite;
 }
 
-.tt-marquee-wrap:hover .tt-marquee-track {
+.tt-marquee-left {
+  animation: tt-marquee-left 40s linear infinite;
+}
+
+.tt-marquee-right {
+  animation: tt-marquee-right 40s linear infinite;
+}
+
+.tt-marquee-wrap:hover .tt-marquee-track,
+.tt-marquee-wrap:hover .tt-marquee-left,
+.tt-marquee-wrap:hover .tt-marquee-right,
+.tt-marquee-left:hover,
+.tt-marquee-right:hover {
   animation-play-state: paused;
 }
 
@@ -75,7 +175,12 @@ body {
   html {
     scroll-behavior: auto;
   }
-  .tt-marquee-track {
+  .tt-hero-beam-active::after,
+  .tt-cursor-blink,
+  .tt-glow-pulse,
+  .tt-marquee-track,
+  .tt-marquee-left,
+  .tt-marquee-right {
     animation: none;
   }
 }

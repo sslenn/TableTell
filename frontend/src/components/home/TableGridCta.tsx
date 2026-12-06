@@ -40,8 +40,10 @@ export function TableGridCta() {
 
     const draw = (time: number) => {
       const rootStyle = getComputedStyle(document.documentElement);
-      const dotA = rootStyle.getPropertyValue("--cta-dot-a").trim() || "217, 119, 6";
-      const dotB = rootStyle.getPropertyValue("--cta-dot-b").trim() || "245, 158, 11";
+      const dotA =
+        rootStyle.getPropertyValue("--cta-dot-a").trim() || "217, 119, 6";
+      const dotB =
+        rootStyle.getPropertyValue("--cta-dot-b").trim() || "245, 158, 11";
 
       ctx.clearRect(0, 0, width, height);
       const spacing = 22;
@@ -111,7 +113,7 @@ export function TableGridCta() {
 
   return (
     <section
-      className="relative overflow-hidden py-28 text-white sm:py-36"
+      className="relative w-full overflow-hidden py-24 text-center text-white sm:py-32"
       style={{ backgroundColor: "var(--cta-bg, #09090B)" }}
       onMouseMove={(e) => {
         const rect = e.currentTarget.getBoundingClientRect();
@@ -132,32 +134,31 @@ export function TableGridCta() {
       />
 
       <div className="relative z-10 mx-auto max-w-5xl px-6 text-center">
-        <h2 className="text-3xl font-light tracking-tight text-white sm:text-5xl sm:leading-[1.15]">
-          Your tables hold the answer.{" "}
-          <span className="bg-gradient-to-r from-[#F59E0B] via-[#D97706] to-[#F59E0B] bg-clip-text font-normal text-transparent">
-            TableTell finds it.
+        <h2 className="text-[clamp(32px,5vw,48px)] font-normal tracking-[-0.025em] leading-[1.15]">
+          <span className="bg-[linear-gradient(135deg,#FFFFFF_20%,#F59E0B_100%)] bg-clip-text text-transparent">
+            Your tables hold the answer. TableTell finds it.
           </span>
         </h2>
 
-        <p className="mx-auto mt-5 max-w-xl text-sm leading-relaxed text-slate-400 sm:text-base">
-          Catalog raw datasets into Parquet, audit data quality automatically,
-          and query every column in plain language.
+        <p className="mx-auto mt-5 max-w-xl text-[15px] leading-relaxed text-stone-400 sm:text-[16px]">
+          Catalog raw datasets into versioned Parquet, audit data quality
+          automatically, and query every column on local DuckDB.
         </p>
 
         <div className="mt-9 flex flex-col items-center justify-center gap-3.5">
           <Link
             href="/datasets"
-            className="inline-flex items-center gap-2 rounded-full bg-white px-7 py-3.5 text-sm font-semibold text-stone-950 shadow-[0_8px_30px_rgba(255,255,255,0.14)] transition-colors hover:bg-amber-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 focus-visible:ring-offset-2 focus-visible:ring-offset-[#09090B]"
+            className="inline-flex items-center gap-2 rounded-full bg-white px-7 py-3.5 text-sm font-semibold text-[#141210] shadow-[0_8px_30px_rgba(255,255,255,0.14)] transition-colors hover:bg-[#FEF3C7] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F59E0B] focus-visible:ring-offset-2 focus-visible:ring-offset-[#09090B]"
           >
             <span>Open Workspace</span>
             <ArrowRight className="h-4 w-4" />
           </Link>
 
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-stone-500">
             Want to inspect data quality first?{" "}
             <Link
               href="/audit"
-              className="text-slate-300 underline decoration-slate-600 underline-offset-4 transition-colors hover:text-white hover:decoration-slate-400"
+              className="text-stone-300 underline decoration-stone-600 underline-offset-4 transition-colors hover:text-white hover:decoration-stone-400"
             >
               Run a Quality Audit
             </Link>
