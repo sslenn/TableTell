@@ -4,8 +4,6 @@ import {
   FileSpreadsheet,
   FileText,
   GitBranch,
-  HardDrive,
-  KeyRound,
   Layers,
   Lock,
   ScanSearch,
@@ -14,25 +12,25 @@ import {
 } from "lucide-react";
 
 const MARQUEE_ITEMS = [
-  { label: "CSV Ingestion", icon: FileText },
-  { label: "Excel (.xlsx)", icon: FileSpreadsheet },
-  { label: "Apache Parquet", icon: Layers },
-  { label: "DuckDB Engine", icon: Database },
-  { label: "Schema Inference", icon: ScanSearch },
-  { label: "Quality Health Score", icon: ShieldCheck },
-  { label: "One-Click Cleaning", icon: Wand2 },
-  { label: "Read-Only SQL Guard", icon: Lock },
-  { label: "Versioned Catalog", icon: GitBranch },
-  { label: "Distribution Profiler", icon: BarChart3 },
-  { label: "BYOK Gemini", icon: KeyRound },
-  { label: "Local Privacy", icon: HardDrive },
+  { label: "CSV & Excel (.xlsx)", icon: FileSpreadsheet },
+  { label: "JSON & JSONL", icon: FileText },
+  { label: "XML & Log Files", icon: FileText },
+  { label: "Hugging Face Hub", icon: Layers },
+  { label: "Kaggle (BYOK)", icon: Database },
+  { label: "2s Health Peek", icon: ScanSearch },
+  { label: "PII & HTML Scrubbing", icon: ShieldCheck },
+  { label: "JSON Auto-Flattening", icon: Wand2 },
+  { label: "DuckDB SQL Engine", icon: Database },
+  { label: "Python (.py) Recipes", icon: GitBranch },
+  { label: "Markdown Reports", icon: BarChart3 },
+  { label: "Read-Only Privacy", icon: Lock },
 ] as const;
 
 export function CapabilityMarquee() {
   return (
     <section className="w-full overflow-hidden bg-white py-10">
       <h2 className="mb-9 px-6 text-center text-[20px] font-bold tracking-[-0.015em] text-[#141210]">
-        Built for the formats and workflows your tables run on
+        Built for students, NGOs, and AI builders working with real-world data
       </h2>
 
       <div className="tt-marquee-wrap relative w-full overflow-hidden">

@@ -1,26 +1,26 @@
 @import "tailwindcss";
 
 :root {
-  --surface-canvas: #ffffff;
-  --surface-subtle: #f8f7f4;
-  --surface-elevated: #ffffff;
-  --surface-dark: #09090b;
-  --ink-primary: #141210;
+  --surface-canvas: #f7f5f0;
+  --surface-subtle: #ece8e1;
+  --surface-elevated: #fffdfa;
+  --surface-dark: #1c1917;
+  --ink-primary: #292524;
   --ink-secondary: #57534e;
   --ink-muted: #78716c;
   --border-subtle: #e7e5e4;
   --border-strong: #d6d3d1;
-  --accent-primary: #1c1917;
-  --accent-primary-hover: #292524;
+  --accent-primary: #292524;
+  --accent-primary-hover: #1c1917;
   --accent-soft: #fef3c7;
-  --status-verified: #059669;
-  --status-verified-soft: #ecfdf5;
+  --status-verified: #0f766e;
+  --status-verified-soft: #ccfbf1;
   --status-warning: #d97706;
   --status-warning-soft: #fffbeb;
   --brand-dot-accent: #d97706;
-  --cta-bg: #09090b;
+  --cta-bg: #1c1917;
   --cta-dot-a: 217, 119, 6;
-  --cta-dot-b: 245, 158, 11;
+  --cta-dot-b: 20, 184, 166;
 }
 
 @theme inline {
@@ -54,6 +54,132 @@ body {
   text-rendering: optimizeLegibility;
 }
 
+.tt-workbench-nav {
+  background: rgba(247, 245, 240, 0.92);
+  backdrop-filter: blur(16px);
+}
+
+.tt-workbench-hero {
+  background-color: #ece8e1;
+  background-image:
+    linear-gradient(rgba(217, 119, 6, 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(217, 119, 6, 0.07) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+.tt-workbench-hero::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+  pointer-events: none;
+  background: radial-gradient(circle at 78% 30%, rgba(217, 119, 6, 0.14), transparent 30%);
+}
+
+.tt-workbench-hero .tt-hero-title {
+  color: #292524;
+}
+
+.tt-workbench-hero .tt-hero-title span {
+  color: #d97706;
+}
+
+.tt-workbench-hero .tt-hero-copy {
+  color: #57534e;
+}
+
+.tt-workbench-hero .tt-workbench-panel {
+  box-shadow: 12px 12px 0 rgba(15, 23, 42, 0.09);
+}
+
+.tt-workbench-hero .tt-glow-pulse {
+  animation: none;
+}
+
+.tt-workbench-hero .tt-hero-beam {
+  background: rgba(217, 119, 6, 0.08);
+}
+
+/* Homepage color system: charcoal structure, amber action, teal proof. */
+.tt-page-theme [class*="text-[#141210]"],
+.tt-page-theme [class*="text-[#1C1917]"],
+.tt-page-theme [class*="text-[#292524]"] {
+  color: var(--ink-primary) !important;
+}
+
+.tt-page-theme [class*="text-[#57534E]"],
+.tt-page-theme [class*="text-[#78716C]"],
+.tt-page-theme [class*="text-stone-400"],
+.tt-page-theme [class*="text-stone-500"] {
+  color: var(--ink-secondary) !important;
+}
+
+.tt-page-theme [class*="text-[#D97706]"],
+.tt-page-theme [class*="text-[#B45309]"],
+.tt-page-theme [class*="text-[#F59E0B]"],
+.tt-page-theme [class*="text-amber-"] {
+  color: var(--brand-dot-accent) !important;
+}
+
+.tt-page-theme [class*="text-[#059669]"],
+.tt-page-theme [class*="text-[#34D399]"],
+.tt-page-theme [class*="text-emerald-"] {
+  color: var(--status-verified) !important;
+}
+
+.tt-page-theme [class*="bg-[#141210]"],
+.tt-page-theme [class*="bg-[#1C1917]"],
+.tt-page-theme [class*="bg-[#09090B]"],
+.tt-page-theme [class*="bg-[#3C3836]"] {
+  background-color: var(--surface-dark) !important;
+}
+
+.tt-page-theme [class*="bg-[#F8F7F4]"] {
+  background-color: var(--surface-subtle) !important;
+}
+
+.tt-page-theme [class*="bg-[#FEF3C7]"] {
+  background-color: var(--accent-soft) !important;
+}
+
+.tt-page-theme [class*="bg-[#FFFFFF]"] {
+  background-color: var(--surface-elevated) !important;
+}
+
+.tt-page-theme [class*="bg-[#FFFBEB]"] {
+  background-color: var(--status-warning-soft) !important;
+}
+
+.tt-page-theme [class*="bg-[#ECFDF5]"] {
+  background-color: var(--status-verified-soft) !important;
+}
+
+.tt-page-theme [class*="bg-[#D97706]"],
+.tt-page-theme [class*="bg-[#F59E0B]"] {
+  background-color: var(--brand-dot-accent) !important;
+}
+
+.tt-page-theme [class*="border-[#E7E5E4]"],
+.tt-page-theme [class*="border-[#D6D3D1]"] {
+  border-color: var(--border-subtle) !important;
+}
+
+.tt-page-theme [class*="border-[#D97706]"],
+.tt-page-theme [class*="border-[#B45309]"] {
+  border-color: var(--brand-dot-accent) !important;
+}
+
+.tt-page-theme [class*="bg-[linear-gradient"][class*="#B45309"] {
+  background-image: linear-gradient(135deg, #292524 20%, #d97706 100%) !important;
+}
+
+.tt-page-theme [class*="bg-[linear-gradient"][class*="#F59E0B"] {
+  background-image: linear-gradient(135deg, #fffdfa 20%, #fbbf24 100%) !important;
+}
+
+.tt-page-theme [class*="bg-[linear-gradient"][class*="#FEF3C7"] {
+  background-image: linear-gradient(180deg, #fffdfa 0%, #f7f5f0 60%, #fef3c7 180%) !important;
+}
+
 /* Hero diagonal light beams */
 @keyframes eb-drop {
   0% {
@@ -69,7 +195,7 @@ body {
   height: 100%;
   width: 1px;
   flex-shrink: 0;
-  background: rgba(217, 119, 6, 0.07);
+  background: rgba(217, 119, 6, 0.09);
 }
 
 .tt-hero-beam-active::after {
@@ -82,8 +208,8 @@ body {
   background: linear-gradient(
     to top,
     rgba(217, 119, 6, 0) 0%,
-    rgba(217, 119, 6, 0.45) 75%,
-    rgba(245, 158, 11, 0.7) 100%
+    rgba(217, 119, 6, 0.5) 75%,
+    rgba(251, 191, 36, 0.75) 100%
   );
   animation: eb-drop 6s linear infinite;
   animation-delay: var(--beam-delay, 0ms);

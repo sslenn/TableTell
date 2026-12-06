@@ -28,13 +28,26 @@ import {
   uploadDataset,
 } from "@/lib/api";
 import { useWorkspace } from "@/components/workspace/WorkspaceProvider";
+import { HubBrowserPanel } from "@/components/catalog/HubBrowserPanel";
 import type { DatasetPreview, DatasetVersion } from "@/types/dataset";
 import { cn } from "@/lib/utils";
 
 type HealthFilter = "all" | "healthy" | "attention";
+type DiscoveryMode = "catalog" | "samples" | "hubs";
 
 const BACKEND_START_CMD = "cd backend; .\\.venv\\Scripts\\python.exe run.py";
-const ACCEPTED_EXTENSIONS = [".csv", ".xlsx", ".xls", ".parquet"];
+const ACCEPTED_EXTENSIONS = [
+  ".csv",
+  ".tsv",
+  ".xlsx",
+  ".xls",
+  ".parquet",
+  ".json",
+  ".jsonl",
+  ".ndjson",
+  ".xml",
+  ".log",
+];
 
 function isAcceptedFile(filename: string) {
   const lower = filename.toLowerCase();
@@ -75,6 +88,7 @@ export function CatalogView() {
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const dragDepthRef = useRef(0);
+  const [discoveryMode, setDiscoveryMode] = useState<DiscoveryMode>("catalog");
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<HealthFilter>("all");
   const [uploading, setUploading] = useState(false);
@@ -129,7 +143,11 @@ export function CatalogView() {
   const versions = hasCurrentInspector ? inspectorData.versions : [];
   const inspectorLoading = Boolean(activeDatasetId) && !hasCurrentInspector;
 
-  const filtered = datasets.filter((ds) => {
+  const sampleDatasets = datasets.filter((ds) => ds.is_sample);
+  const sourceDatasets =
+    discoveryMode === "samples" ? sampleDatasets : datasets;
+
+  const filtered = sourceDatasets.filter((ds) => {
     const q = search.trim().toLowerCase();
     const matchesSearch =
       !q ||
@@ -297,15 +315,12 @@ export function CatalogView() {
       {/* Editorial Header Row */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-[10px] font-extrabold uppercase tracking-[0.12em] text-[#D97706]">
-            PARQUET LAKEHOUSE
-          </p>
-          <h1 className="mt-1 text-[26px] font-normal tracking-[-0.02em] text-[#141210]">
+          <h1 className="text-[24px] font-semibold tracking-[-0.02em] text-[#0F172A]">
             Data Catalog
           </h1>
-          <p className="mt-1 text-sm text-[#57534E]">
-            Manage immutable Parquet tables, inspect sample rows, and launch
-            automated quality audits.
+          <p className="mt-1 text-sm text-[#475569]">
+            Upload messy files, browse Hugging Face &amp; Kaggle, or open your
+            verified tables.
           </p>
         </div>
 
@@ -313,7 +328,7 @@ export function CatalogView() {
           <input
             ref={fileInputRef}
             type="file"
-            accept=".csv,.xlsx,.xls,.parquet"
+            accept=".csv,.tsv,.xlsx,.xls,.parquet,.json,.jsonl,.ndjson,.xml,.log"
             className="hidden"
             onChange={(e) => void handleUpload(e.target.files?.[0])}
           />
@@ -321,13 +336,69 @@ export function CatalogView() {
             type="button"
             disabled={uploading}
             onClick={() => fileInputRef.current?.click()}
-            className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-[#1C1917] px-5 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#292524] focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/40 disabled:opacity-60"
+            className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-[#0F172A] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#1E293B] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D97706] disabled:opacity-60"
           >
-            <Upload className="h-3.5 w-3.5" />
+            <Upload className="h-3.5 w-3.5 text-[#F59E0B]" />
             <span>{uploading ? "Uploading…" : "Upload Dataset"}</span>
           </button>
         </div>
       </div>
+
+      {/* Dataset discovery modes */}
+      <div className="rounded-xl border border-[#CBD5E1] bg-white p-3 sm:flex sm:items-center sm:justify-between sm:gap-4">
+        <div className="flex min-w-0 items-center gap-3 px-2 py-1">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#FFFBEB] border border-[#FDE68A] text-[#D97706]">
+            <Search className="h-4 w-4" />
+          </div>
+          <div className="min-w-0">
+            <p className="text-xs font-semibold text-[#0F172A]">
+              Choose a data source
+            </p>
+            <p className="truncate text-xs text-[#475569]">
+              Inspect your own tables, load a sample, or browse open hubs.
+            </p>
+          </div>
+        </div>
+        <div className="grid grid-cols-3 gap-1 rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] p-1 text-xs font-medium sm:w-auto">
+          {(
+            [
+              ["catalog", "My catalog"],
+              ["samples", "Sample library"],
+              ["hubs", "Discover Hubs"],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => {
+                setDiscoveryMode(id);
+                setSearch("");
+              }}
+              className={cn(
+                "cursor-pointer rounded-md px-3.5 py-1.5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D97706]",
+                discoveryMode === id
+                  ? "bg-[#0F172A] font-semibold text-white"
+                  : "text-[#334155] hover:text-[#0F172A]"
+              )}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {discoveryMode === "hubs" && (
+        <HubBrowserPanel
+          onImported={async (newDatasetId) => {
+            await refreshDatasets(newDatasetId);
+            setActiveDatasetId(newDatasetId);
+            setBanner({
+              tone: "ok",
+              text: `Imported '${newDatasetId}' from Open Data Hub and completed initial health audit.`,
+            });
+          }}
+        />
+      )}
 
       {/* Top 4-Metric Stat Strip */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
@@ -454,7 +525,11 @@ export function CatalogView() {
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Filter tables by name or file…"
+            placeholder={
+              discoveryMode === "samples"
+                ? "Search samples by name or file…"
+                : "Search your tables by name or file…"
+            }
             className="w-full rounded-full border border-[#E7E5E4] bg-white py-2 pr-4 pl-10 text-sm text-[#141210] placeholder:text-[#78716C] focus:border-[#D97706] focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/40"
           />
         </div>
@@ -497,7 +572,7 @@ export function CatalogView() {
             : "border-[#E7E5E4]"
         )}
       >
-        {isDragging && datasets.length > 0 && (
+        {isDragging && sourceDatasets.length > 0 && (
           <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-white/90 backdrop-blur-[1px]">
             <div className="flex flex-col items-center gap-2 rounded-[20px] border-2 border-dashed border-[#D97706] bg-[#FEF3C7]/45 px-8 py-6 text-center">
               <FileUp className="h-7 w-7 text-[#D97706]" />
@@ -522,12 +597,18 @@ export function CatalogView() {
             ))}
           </div>
         ) : filtered.length === 0 ? (
-          datasets.length === 0 ? (
+          sourceDatasets.length === 0 ? (
             <div className="p-6">
               <div
                 role="button"
                 tabIndex={0}
-                onClick={() => !uploading && fileInputRef.current?.click()}
+                onClick={() => {
+                  if (discoveryMode === "samples") {
+                    setDiscoveryMode("catalog");
+                    return;
+                  }
+                  if (!uploading) fileInputRef.current?.click();
+                }}
                 onKeyDown={(e) => {
                   if ((e.key === "Enter" || e.key === " ") && !uploading) {
                     e.preventDefault();
@@ -554,16 +635,24 @@ export function CatalogView() {
                 <p className="mt-3 text-sm font-semibold text-[#141210]">
                   {isDragging
                     ? "Drop your dataset to upload"
-                    : "No datasets in your lakehouse yet"}
+                    : discoveryMode === "samples"
+                      ? "No sample datasets are available yet"
+                      : "No datasets in your lakehouse yet"}
                 </p>
                 <p className="mt-1 max-w-md text-xs leading-relaxed text-[#78716C]">
-                  Drag and drop a CSV, Excel, or Parquet file here, or click to
-                  browse. TableTell will infer its schema and run a Data Quality
-                  audit.
+                  {discoveryMode === "samples"
+                    ? "Switch back to My catalog to upload a file, or seed the sample library with benchmark datasets."
+                    : "Drag and drop a CSV, Excel, or Parquet file here, or click to browse. TableTell will infer its schema and run a Data Quality audit."}
                 </p>
                 <span className="mt-4 inline-flex items-center gap-2 rounded-full bg-[#1C1917] px-5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#292524]">
-                  <Upload className="h-3.5 w-3.5" />
-                  {uploading ? "Uploading…" : "Upload first dataset"}
+                  {discoveryMode === "samples" ? null : (
+                    <Upload className="h-3.5 w-3.5" />
+                  )}
+                  {discoveryMode === "samples"
+                    ? "Back to my catalog"
+                    : uploading
+                      ? "Uploading…"
+                      : "Upload first dataset"}
                 </span>
               </div>
             </div>

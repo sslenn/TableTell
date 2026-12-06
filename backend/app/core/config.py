@@ -29,13 +29,13 @@ class Settings(BaseSettings):
     
     # AI / Model Configuration
     AI_API_KEY: str = os.getenv("AI_API_KEY", "") or os.getenv("GEMINI_API_KEY", "")
-    AI_ENDPOINT: str = os.getenv("AI_ENDPOINT", "https://router.dockified.com/v1")
-    DEFAULT_MODEL: str = os.getenv("DEFAULT_MODEL", "agy/gemini-3.8-flash-high")
-    MODEL_NAME: str = os.getenv("MODEL_NAME", "Gemini 3.8 flash")
+    AI_ENDPOINT: str = os.getenv("AI_ENDPOINT", "")
+    DEFAULT_MODEL: str = os.getenv("DEFAULT_MODEL", "gemini-2.5-flash")
+    MODEL_NAME: str = os.getenv("MODEL_NAME", "Gemini 2.5 Flash")
     GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "") or os.getenv("AI_API_KEY", "")
     # Optional backup provider: a free Google AI Studio key (AIza...) used when the primary router fails
     GOOGLE_API_KEY: str = os.getenv("GOOGLE_API_KEY", "")
-    BACKUP_MODEL: str = os.getenv("BACKUP_MODEL", "gemini-3-flash-preview")
+    BACKUP_MODEL: str = os.getenv("BACKUP_MODEL", "gemini-2.5-flash")
 
     # Rate Limiting & BYOK Configuration
     ALLOW_BYOK: bool = os.getenv("ALLOW_BYOK", "true").lower() in ("true", "1", "yes")

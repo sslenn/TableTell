@@ -1,40 +1,56 @@
 import Link from "next/link";
-import { ArrowRight, CheckCircle2, Database, FileSpreadsheet, ShieldCheck, Sparkles, Terminal } from "lucide-react";
+import {
+  ArrowRight,
+  CheckCircle2,
+  Database,
+  FileSpreadsheet,
+  ShieldCheck,
+  Sparkles,
+  Terminal,
+} from "lucide-react";
 
 export function SetupStepsSection() {
   return (
-    <section className="w-full bg-white pt-16 pb-24 px-6 sm:px-8">
+    <section className="w-full bg-white pt-16 pb-20 px-6 sm:px-8">
       <div className="mx-auto max-w-[1100px]">
-        {/* Split Header */}
-        <div className="mb-16 flex flex-col justify-between gap-8 md:flex-row md:items-end md:gap-16">
-          <h2 className="text-[clamp(32px,4vw,48px)] font-normal tracking-[-0.02em] leading-[1.1] text-[#141210]">
-            Up and running
-            <br />
-            in minutes.
-          </h2>
+        {/* Clean Editorial Split Header */}
+        <div className="mb-14">
+          <div className="flex items-center gap-2.5 font-mono text-xs text-[#78716C]">
+            <span className="text-[#D97706]">01</span>
+            <span className="h-px w-6 bg-[#D6D3D1]" />
+            <span>Quickstart</span>
+          </div>
 
-          <div className="max-w-[540px] space-y-4">
-            <p className="text-[16px] leading-[1.65] text-[#57534E]">
-              Skip brittle ETL scripts and weeks of warehouse modeling. Drop
-              your CSV, Excel, or Parquet files into TableTell to version every
-              table, verify column health, and query locally on DuckDB.
-            </p>
-            <Link
-              href="/datasets"
-              className="inline-flex items-center gap-1.5 border-b border-[#E7E5E4] pb-1 text-[14px] font-semibold text-[#141210] transition-colors hover:border-[#D97706] hover:text-[#B45309]"
-            >
-              <span>See how Parquet versioning works</span>
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
+          <div className="mt-4 flex flex-col justify-between gap-8 md:flex-row md:items-end md:gap-16">
+            <h2 className="text-[clamp(32px,4vw,46px)] font-normal tracking-[-0.025em] leading-[1.1] text-[#141210]">
+              Up and running
+              <br />
+              in minutes.
+            </h2>
+
+            <div className="max-w-[520px] space-y-4">
+              <p className="text-[15px] leading-[1.65] text-[#57534E] sm:text-[16px]">
+                Skip brittle Pandas boilerplate. Upload CSV, Excel, JSONL, XML,
+                or logs—or peek &amp; stream datasets straight from Hugging Face
+                and Kaggle—then audit health, scrub PII, and query on DuckDB.
+              </p>
+              <Link
+                href="/datasets"
+                className="inline-flex items-center gap-1.5 border-b border-[#E7E5E4] pb-1 text-[14px] font-semibold text-[#141210] transition-colors hover:border-[#D97706] hover:text-[#B45309]"
+              >
+                <span>Explore Data Catalog &amp; Open Hubs</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
           </div>
         </div>
 
         {/* 3 Equal Horizontal Steps */}
         <div className="grid grid-cols-1 divide-y divide-[#E7E5E4] md:grid-cols-3 md:divide-x md:divide-y-0">
-          {/* STEP 01 */}
+          {/* Step 01 */}
           <div className="flex flex-col pb-10 md:pr-8 md:pb-0">
-            <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#A8A29E]">
-              STEP 01
+            <span className="font-mono text-xs font-medium text-[#78716C]">
+              <span className="text-[#D97706]">01</span> · Ingest
             </span>
 
             <div
@@ -43,9 +59,9 @@ export function SetupStepsSection() {
             >
               <div className="flex flex-wrap items-center justify-center gap-2">
                 {[
-                  { name: "churn.csv", icon: FileSpreadsheet },
-                  { name: "mrr.xlsx", icon: FileSpreadsheet },
-                  { name: "sales.parquet", icon: Database },
+                  { name: "survey.jsonl", icon: FileSpreadsheet },
+                  { name: "hf://imdb", icon: Database },
+                  { name: "logs.xml", icon: FileSpreadsheet },
                 ].map(({ name, icon: Icon }) => (
                   <span
                     key={name}
@@ -80,18 +96,19 @@ export function SetupStepsSection() {
             </div>
 
             <h3 className="text-[18px] font-bold tracking-[-0.01em] text-[#141210]">
-              Catalog your tables
+              Upload or browse Open Hubs
             </h3>
             <p className="mt-2 text-[15px] leading-[1.6] text-[#57534E]">
-              Upload CSV, Excel, or Parquet once. TableTell infers strict types
-              and writes immutable, versioned Parquet snapshots automatically.
+              Drop CSV, Excel, Parquet, JSON/JSONL, XML, or logs—or stream
+              datasets from Hugging Face, Kaggle (BYOK), and GitHub URLs into
+              versioned Parquet.
             </p>
           </div>
 
-          {/* STEP 02 */}
+          {/* Step 02 */}
           <div className="flex flex-col py-10 md:px-8 md:py-0">
-            <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#A8A29E]">
-              STEP 02
+            <span className="font-mono text-xs font-medium text-[#78716C]">
+              <span className="text-[#D97706]">02</span> · Verify
             </span>
 
             <div
@@ -135,19 +152,19 @@ export function SetupStepsSection() {
             </div>
 
             <h3 className="text-[18px] font-bold tracking-[-0.01em] text-[#141210]">
-              Audit &amp; clean quality
+              Audit health &amp; scrub PII
             </h3>
             <p className="mt-2 text-[15px] leading-[1.6] text-[#57534E]">
-              Every column is profiled for nulls, duplicates, and outliers.
-              Review a deterministic cleaning plan and publish a verified v2
-              table.
+              Score every column for nulls, nested JSON drift, HTML/encoding
+              noise, duplicate text, and sensitive PII—then apply deterministic
+              fixes in one click.
             </p>
           </div>
 
-          {/* STEP 03 */}
+          {/* Step 03 */}
           <div className="flex flex-col pt-10 md:pt-0 md:pl-8">
-            <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#A8A29E]">
-              STEP 03
+            <span className="font-mono text-xs font-medium text-[#78716C]">
+              <span className="text-[#D97706]">03</span> · Query
             </span>
 
             <div
@@ -188,12 +205,12 @@ export function SetupStepsSection() {
             </div>
 
             <h3 className="text-[18px] font-bold tracking-[-0.01em] text-[#141210]">
-              Ask in plain language
+              Query &amp; export reproducible code
             </h3>
             <p className="mt-2 text-[15px] leading-[1.6] text-[#57534E]">
-              Query verified tables in natural language. Inspect the exact
-              read-only DuckDB SQL, execution latency, and chart results in
-              milliseconds.
+              Ask questions in plain English over read-only DuckDB SQL, then
+              export clean Parquet, CSV, or JSONL alongside a runnable Python
+              script and Markdown Health Report.
             </p>
           </div>
         </div>

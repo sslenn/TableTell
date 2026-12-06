@@ -18,15 +18,15 @@ export function CategoryCalloutSection() {
         <div className="mx-auto mt-8 max-w-[760px] rounded-[20px] border border-[#E7E5E4] bg-[#F8F7F4] px-7 py-8 sm:px-10">
           <p className="text-[19px] font-medium leading-[1.6] text-[#141210] sm:text-[21px]">
             Quality-first analytics treats data integrity as the prerequisite to
-            every answer—cataloging raw files into typed Parquet, scoring and
-            cleaning anomalies before a single query runs.
+            every insight—auditing tables, JSONL corpora, logs, and open hub
+            datasets for PII, schema drift, and noise before a single model or
+            chart runs.
           </p>
         </div>
 
         <p className="mx-auto mt-6 max-w-[680px] text-[16px] leading-[1.65] text-[#57534E]">
-          Most analytics tools jump straight to charts on top of broken exports,
-          silently compounding duplicate keys and missing values. TableTell
-          starts with an{" "}
+          Whether you are a student cleaning a Kaggle or Hugging Face dataset,
+          or an NGO anonymizing field survey exports, TableTell starts with an{" "}
           <Link
             href="/audit"
             className="font-semibold text-[#B45309] underline decoration-[#D97706]/40 underline-offset-4 transition-colors hover:text-[#D97706] hover:decoration-[#D97706]"
@@ -40,7 +40,7 @@ export function CategoryCalloutSection() {
           >
             transparent DuckDB SQL
           </Link>{" "}
-          so every number can be traced back to its exact table version.
+          and reproducible Python &amp; Markdown exports.
         </p>
       </div>
     </section>

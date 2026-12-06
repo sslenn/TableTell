@@ -4,9 +4,18 @@ Modular, testable data transformation steps for TableTell.
 
 from abc import ABC, abstractmethod
 from typing import Tuple, List, Dict, Any, Optional
+import html as html_lib
+import json
 import re
+import unicodedata
 import pandas as pd
 import numpy as np
+from app.profiling.text_and_semi_structured import (
+    PII_EMAIL_RE,
+    PII_PHONE_RE,
+    PII_IPV4_RE,
+    PII_SSN_OR_CARD_RE,
+)
 
 
 class BaseTransformer(ABC):
@@ -211,6 +220,162 @@ class MergeCategoriesTransformer(BaseTransformer):
         return df, "No categorical merges applied."
 
 
+class FlattenNestedJsonTransformer(BaseTransformer):
+    """Flattens stringified JSON object columns into clean snake_case columns (max depth 2)."""
+
+    def transform(self, df: pd.DataFrame, params: Optional[Dict[str, Any]] = None) -> Tuple[pd.DataFrame, str]:
+        df = df.copy()
+        params = params or {}
+        col = params.get("column")
+        if not col or col not in df.columns:
+            return df, "No nested JSON column found to flatten."
+
+        parsed_rows = []
+        valid_count = 0
+        for val in df[col]:
+            if isinstance(val, dict):
+                parsed_rows.append(val)
+                valid_count += 1
+            elif isinstance(val, str) and val.strip().startswith("{"):
+                try:
+                    obj = json.loads(val)
+                    if isinstance(obj, dict):
+                        parsed_rows.append(obj)
+                        valid_count += 1
+                    else:
+                        parsed_rows.append({})
+                except Exception:
+                    parsed_rows.append({})
+            else:
+                parsed_rows.append({})
+
+        if valid_count == 0:
+            return df, f"No valid JSON objects found in '{col}' to flatten."
+
+        flat = pd.json_normalize(parsed_rows, sep="_", max_level=2)
+        if flat.empty:
+            return df, f"Nested JSON in '{col}' produced no flat columns."
+
+        new_cols = []
+        for c in flat.columns:
+            clean_key = re.sub(r"[^a-zA-Z0-9_]", "_", str(c).strip().lower())
+            clean_key = re.sub(r"_+", "_", clean_key).strip("_") or "field"
+            target_name = f"{col}_{clean_key}"
+            # Ensure nested lists/dicts inside flattened leaf remain JSON strings
+            series = flat[c].apply(
+                lambda v: json.dumps(v, ensure_ascii=False) if isinstance(v, (dict, list)) else v
+            )
+            df[target_name] = series.values
+            new_cols.append(target_name)
+
+        df = df.drop(columns=[col])
+        return df, f"Flattened nested JSON column '{col}' into {len(new_cols)} columns ({', '.join(new_cols[:4])})."
+
+
+class CoerceMixedTypesTransformer(BaseTransformer):
+    """Replaces sentinel null tokens ('N/A', 'null', '-', '') with NaN and coerces numeric strings."""
+
+    _SENTINELS = {"", "n/a", "na", "null", "none", "nan", "-", "--", "unknown", "missing", "nil"}
+
+    def transform(self, df: pd.DataFrame, params: Optional[Dict[str, Any]] = None) -> Tuple[pd.DataFrame, str]:
+        df = df.copy()
+        params = params or {}
+        col = params.get("column")
+        if not col or col not in df.columns:
+            return df, "No mixed-type column specified."
+
+        def _clean_val(v):
+            if pd.isna(v):
+                return np.nan
+            s = str(v).strip()
+            if s.lower() in self._SENTINELS:
+                return np.nan
+            return s.replace(",", "").replace("$", "").replace("%", "").strip()
+
+        cleaned = df[col].apply(_clean_val)
+        df[col] = pd.to_numeric(cleaned, errors="coerce")
+        return df, f"Replaced sentinel nulls and coerced mixed-type column '{col}' to numeric."
+
+
+class ScrubTextNoiseTransformer(BaseTransformer):
+    """Strips HTML tags/entities, control & zero-width chars, normalizes Unicode, and collapses whitespace."""
+
+    _HTML_RE = re.compile(r"<[^>]+>")
+    _CTRL_RE = re.compile(r"[\ufffd\u200b\u200c\u200d\ufeff\x00-\x08\x0b\x0c\x0e-\x1f]")
+    _WS_RE = re.compile(r"\s+")
+
+    def transform(self, df: pd.DataFrame, params: Optional[Dict[str, Any]] = None) -> Tuple[pd.DataFrame, str]:
+        df = df.copy()
+        params = params or {}
+        col = params.get("column")
+        if not col or col not in df.columns:
+            return df, "No text column specified for scrubbing."
+
+        def _scrub(v):
+            if pd.isna(v):
+                return v
+            s = html_lib.unescape(str(v))
+            s = self._HTML_RE.sub(" ", s)
+            s = self._CTRL_RE.sub("", s)
+            s = unicodedata.normalize("NFKC", s)
+            s = self._WS_RE.sub(" ", s).strip()
+            return s if s else np.nan
+
+        df[col] = df[col].apply(_scrub)
+        return df, f"Scrubbed HTML tags, control characters, and excess whitespace in '{col}'."
+
+
+class DeduplicateNormalizedTextTransformer(BaseTransformer):
+    """Removes rows with duplicate normalized text (case/punctuation/whitespace-insensitive)."""
+
+    def transform(self, df: pd.DataFrame, params: Optional[Dict[str, Any]] = None) -> Tuple[pd.DataFrame, str]:
+        df = df.copy()
+        params = params or {}
+        col = params.get("column")
+        if not col or col not in df.columns:
+            return df, "No text column specified for deduplication."
+
+        initial_len = len(df)
+        norm_key = (
+            df[col]
+            .fillna("")
+            .astype(str)
+            .str.lower()
+            .str.replace(r"[^\w\s]", "", regex=True)
+            .str.replace(r"\s+", " ", regex=True)
+            .str.strip()
+        )
+        # Keep rows with empty text untouched; dedup non-empty normalized texts
+        mask_dup = (norm_key != "") & norm_key.duplicated(keep="first")
+        df = df.loc[~mask_dup].reset_index(drop=True)
+        dropped = initial_len - len(df)
+        return df, f"Removed {dropped:,} normalized near-duplicate text rows in '{col}'."
+
+
+class RedactPiiTransformer(BaseTransformer):
+    """Masks emails, phone numbers, IPv4 addresses, and SSN/card patterns with safe placeholders."""
+
+    def transform(self, df: pd.DataFrame, params: Optional[Dict[str, Any]] = None) -> Tuple[pd.DataFrame, str]:
+        df = df.copy()
+        params = params or {}
+        col = params.get("column")
+        if not col or col not in df.columns:
+            return df, "No column specified for PII redaction."
+
+        def _redact(v):
+            if pd.isna(v):
+                return v
+            s = str(v)
+            s = PII_EMAIL_RE.sub("[EMAIL]", s)
+            s = PII_SSN_OR_CARD_RE.sub("[REDACTED_ID]", s)
+            s = PII_IPV4_RE.sub("[IP]", s)
+            s = PII_PHONE_RE.sub("[PHONE]", s)
+            return s
+
+        df[col] = df[col].apply(_redact)
+        return df, f"Redacted detected PII (emails, phones, IPs, IDs) in '{col}'."
+
+
 TRANSFORMER_REGISTRY: Dict[str, BaseTransformer] = {
     "drop_duplicates": DropDuplicatesTransformer(),
     "drop_critical_nulls": DropMissingIdentifiersTransformer(),
@@ -221,4 +386,9 @@ TRANSFORMER_REGISTRY: Dict[str, BaseTransformer] = {
     "normalize_headers": NormalizeHeadersTransformer(),
     "standardize_categories": StandardizeCategoriesTransformer(),
     "merge_categories": MergeCategoriesTransformer(),
+    "flatten_nested_json": FlattenNestedJsonTransformer(),
+    "coerce_mixed_types": CoerceMixedTypesTransformer(),
+    "scrub_text_noise": ScrubTextNoiseTransformer(),
+    "deduplicate_text": DeduplicateNormalizedTextTransformer(),
+    "redact_pii": RedactPiiTransformer(),
 }

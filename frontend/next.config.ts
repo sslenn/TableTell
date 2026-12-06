@@ -17,6 +17,15 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  async redirects() {
+    return [
+      {
+        source: "/quality",
+        destination: "/audit",
+        permanent: false,
+      },
+    ];
+  },
   async rewrites() {
     return [
       {

@@ -136,13 +136,14 @@ export function TableGridCta() {
       <div className="relative z-10 mx-auto max-w-5xl px-6 text-center">
         <h2 className="text-[clamp(32px,5vw,48px)] font-normal tracking-[-0.025em] leading-[1.15]">
           <span className="bg-[linear-gradient(135deg,#FFFFFF_20%,#F59E0B_100%)] bg-clip-text text-transparent">
-            Your tables hold the answer. TableTell finds it.
+            Clean any dataset. Trust every insight.
           </span>
         </h2>
 
         <p className="mx-auto mt-5 max-w-xl text-[15px] leading-relaxed text-stone-400 sm:text-[16px]">
-          Catalog raw datasets into versioned Parquet, audit data quality
-          automatically, and query every column on local DuckDB.
+          Upload CSV, JSONL, XML, or logs—or browse Hugging Face &amp; Kaggle
+          with a 2-second Health Peek—scrub PII, query on DuckDB, and export
+          reproducible Python scripts.
         </p>
 
         <div className="mt-9 flex flex-col items-center justify-center gap-3.5">

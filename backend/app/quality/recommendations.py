@@ -175,4 +175,120 @@ def generate_recommendations(audit: DatasetAuditReport) -> List[CleaningRecommen
             ))
             rec_counter += 1
 
+    # 8. Nested JSON Auto-Flattening
+    for col in audit.columns:
+        semi = col.semi_structured_stats or {}
+        if semi.get("is_nested_json") and (semi.get("json_object_rows", 0) or 0) > 0:
+            keys_preview = ", ".join((semi.get("keys_detected") or [])[:4])
+            recs.append(CleaningRecommendation(
+                recommendation_id=f"REC-{rec_counter:03d}",
+                rule_id="RULE_SEMISTRUCTURED_NESTED_JSON",
+                action_type="flatten_nested_json",
+                affected_columns=[col.column_name],
+                affected_rows=semi.get("json_object_rows", 0),
+                affected_pct=semi.get("nested_row_pct", 0.0),
+                evidence=f"Column '{col.column_name}' stores nested JSON objects (keys: {keys_preview or 'nested fields'}).",
+                proposed_action=f"Flatten nested JSON keys in '{col.column_name}' into separate snake_case columns.",
+                reason="Flattened columns allow direct DuckDB SQL filtering, grouping, and charting without JSON parsing.",
+                expected_impact=f"Expands '{col.column_name}' into structured top-level columns.",
+                risk_level="low",
+                approval_required=True,
+                approved=True,
+                parameters={"column": col.column_name}
+            ))
+            rec_counter += 1
+
+    # 9. Mixed-Type Numeric Coercion
+    for col in audit.columns:
+        semi = col.semi_structured_stats or {}
+        if semi.get("is_mixed_type"):
+            sentinel_c = semi.get("sentinel_null_count", 0)
+            recs.append(CleaningRecommendation(
+                recommendation_id=f"REC-{rec_counter:03d}",
+                rule_id="RULE_VALIDITY_MIXED_TYPES",
+                action_type="coerce_mixed_types",
+                affected_columns=[col.column_name],
+                affected_rows=max(1, sentinel_c),
+                affected_pct=round((max(1, sentinel_c) / max(1, audit.total_rows)) * 100, 2),
+                evidence=f"Column '{col.column_name}' has {semi.get('numeric_parse_pct', 0)}% numeric strings mixed with {sentinel_c:,} sentinel tokens ('N/A', '-', 'null').",
+                proposed_action=f"Replace sentinel tokens with NaN and cast '{col.column_name}' to numeric.",
+                reason="Enables SUM/AVG/correlation math and prevents string-sorting bugs on numeric fields.",
+                expected_impact=f"Converts '{col.column_name}' from string to clean numeric values.",
+                risk_level="low",
+                approval_required=False,
+                approved=True,
+                parameters={"column": col.column_name}
+            ))
+            rec_counter += 1
+
+    # 10. Text Noise (HTML Tags & Encoding/Control Char) Scrubbing
+    for col in audit.columns:
+        t_stats = col.text_stats or {}
+        noise_rows = (t_stats.get("html_tag_rows", 0) or 0) + (t_stats.get("encoding_noise_rows", 0) or 0)
+        if noise_rows > 0:
+            recs.append(CleaningRecommendation(
+                recommendation_id=f"REC-{rec_counter:03d}",
+                rule_id="RULE_TEXT_ENCODING_HTML",
+                action_type="scrub_text_noise",
+                affected_columns=[col.column_name],
+                affected_rows=noise_rows,
+                affected_pct=round((noise_rows / max(1, audit.total_rows)) * 100, 2),
+                evidence=f"Column '{col.column_name}' contains HTML markup ({t_stats.get('html_tag_rows', 0):,} rows) or encoding/control noise ({t_stats.get('encoding_noise_rows', 0):,} rows).",
+                proposed_action=f"Strip HTML tags, control chars, and excess whitespace in '{col.column_name}'.",
+                reason="Produces clean plain text ready for NLP/LLM training, RAG chunking, or text analysis.",
+                expected_impact=f"Cleans text noise across ~{noise_rows:,} rows in '{col.column_name}'.",
+                risk_level="low",
+                approval_required=False,
+                approved=True,
+                parameters={"column": col.column_name}
+            ))
+            rec_counter += 1
+
+    # 11. Normalized Text Deduplication
+    for col in audit.columns:
+        t_stats = col.text_stats or {}
+        norm_dups = t_stats.get("normalized_duplicate_rows", 0) or 0
+        if norm_dups > 0:
+            recs.append(CleaningRecommendation(
+                recommendation_id=f"REC-{rec_counter:03d}",
+                rule_id="RULE_UNIQUENESS_TEXT_DUPLICATES",
+                action_type="deduplicate_text",
+                affected_columns=[col.column_name],
+                affected_rows=norm_dups,
+                affected_pct=round((norm_dups / max(1, audit.total_rows)) * 100, 2),
+                evidence=f"Column '{col.column_name}' contains ~{norm_dups:,} near-duplicate text entries (ignoring case/punctuation).",
+                proposed_action=f"Deduplicate normalized text entries in '{col.column_name}', keeping the first occurrence.",
+                reason="Prevents data leakage in ML/NLP splits and removes repeated survey/review submissions.",
+                expected_impact=f"Removes ~{norm_dups:,} near-duplicate text rows.",
+                risk_level="medium",
+                approval_required=True,
+                approved=True,
+                parameters={"column": col.column_name}
+            ))
+            rec_counter += 1
+
+    # 12. Regex PII Redaction
+    for col in audit.columns:
+        pii = col.pii_stats or {}
+        pii_rows = pii.get("total_pii_rows", 0) or 0
+        if pii_rows > 0:
+            types_str = ", ".join(pii.get("types_detected", []))
+            recs.append(CleaningRecommendation(
+                recommendation_id=f"REC-{rec_counter:03d}",
+                rule_id="RULE_PRIVACY_PII_DETECTED",
+                action_type="redact_pii",
+                affected_columns=[col.column_name],
+                affected_rows=pii_rows,
+                affected_pct=round((pii_rows / max(1, audit.total_rows)) * 100, 2),
+                evidence=f"Column '{col.column_name}' contains potential PII ({types_str}) across ~{pii_rows:,} rows.",
+                proposed_action=f"Mask detected PII ({types_str}) in '{col.column_name}' with safe placeholders ([EMAIL], [PHONE], [IP]).",
+                reason="Protects beneficiary, customer, and student privacy before sharing datasets or training models.",
+                expected_impact=f"Redacts sensitive PII patterns across ~{pii_rows:,} rows.",
+                risk_level="medium",
+                approval_required=True,
+                approved=True,
+                parameters={"column": col.column_name}
+            ))
+            rec_counter += 1
+
     return recs

@@ -5,6 +5,9 @@ import type {
   DatasetPreview,
   DatasetSummary,
   DatasetVersion,
+  HubDatasetItem,
+  HubHealthPeek,
+  HubImportProgressEvent,
 } from "@/types/dataset";
 
 const BASE_URL = "/api";
@@ -240,7 +243,7 @@ export async function deleteDataset(
 
 export async function downloadDatasetExport(
   datasetId: string,
-  format: "csv" | "parquet" | "json" = "csv"
+  format: "csv" | "tsv" | "parquet" | "json" | "jsonl" = "csv"
 ): Promise<void> {
   const res = await request(
     `${BASE_URL}/datasets/${encodeURIComponent(datasetId)}/export?format=${format}`,
@@ -251,6 +254,28 @@ export async function downloadDatasetExport(
   const link = document.createElement("a");
   link.href = url;
   link.download = `${datasetId}.${format}`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  window.URL.revokeObjectURL(url);
+}
+
+export async function downloadCleaningRecipe(
+  datasetId: string,
+  format: "python" | "markdown" = "python"
+): Promise<void> {
+  const res = await request(
+    `${BASE_URL}/datasets/${encodeURIComponent(datasetId)}/export-recipe?format=${format}`,
+    { timeoutMs: LONG_TIMEOUT_MS, errorContext: "Recipe export failed" }
+  );
+  const blob = await res.blob();
+  const url = window.URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download =
+    format === "python"
+      ? `clean_${datasetId}.py`
+      : `health_report_${datasetId}.md`;
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
@@ -302,4 +327,128 @@ export async function executeApprovedCleaning(
     }
   );
   return data.data;
+}
+
+
+export async function searchHubDatasets(
+  provider: "huggingface" | "kaggle",
+  query: string,
+  options?: { limit?: number; kaggleUsername?: string; kaggleKey?: string }
+): Promise<HubDatasetItem[]> {
+  const params = new URLSearchParams({
+    provider,
+    q: query,
+    limit: String(options?.limit ?? 18),
+  });
+  const headers: Record<string, string> = {};
+  if (provider === "kaggle" && options?.kaggleUsername && options?.kaggleKey) {
+    headers["X-Kaggle-Username"] = options.kaggleUsername;
+    headers["X-Kaggle-Key"] = options.kaggleKey;
+  }
+  const data = await requestJson<{ items?: HubDatasetItem[] }>(
+    `${BASE_URL}/hubs/search?${params.toString()}`,
+    { headers, errorContext: `Could not search ${provider} datasets` }
+  );
+  return data.items || [];
+}
+
+export async function peekHuggingFaceHealth(
+  repoId: string
+): Promise<HubHealthPeek> {
+  const encodedPath = repoId
+    .split("/")
+    .map((seg) => encodeURIComponent(seg))
+    .join("/");
+  const data = await requestJson<{ data: HubHealthPeek }>(
+    `${BASE_URL}/hubs/huggingface/${encodedPath}/peek`,
+    { errorContext: "Quick Health Peek failed" }
+  );
+  return data.data;
+}
+
+export async function importFromHubStream(
+  payload: {
+    provider: "huggingface" | "kaggle" | "url";
+    source_id?: string;
+    url?: string;
+    config?: string;
+    split?: string;
+    max_rows?: number;
+  },
+  onProgress: (ev: HubImportProgressEvent) => void,
+  kaggleCreds?: { username: string; key: string }
+): Promise<HubImportProgressEvent> {
+  const token = await getAuthToken();
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    Accept: "text/event-stream",
+  };
+  if (token) headers["Authorization"] = `Bearer ${token}`;
+  if (kaggleCreds?.username && kaggleCreds?.key) {
+    headers["X-Kaggle-Username"] = kaggleCreds.username;
+    headers["X-Kaggle-Key"] = kaggleCreds.key;
+  }
+
+  const res = await fetch(`${BASE_URL}/hubs/import/stream`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify(payload),
+  });
+
+  if (!res.ok || !res.body) {
+    const errText = await res.text().catch(() => "");
+    throw new Error(errText || `Import failed (HTTP ${res.status})`);
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let finalEvent: HubImportProgressEvent | null = null;
+
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const parts = buffer.split(/\r?\n\r?\n/);
+    buffer = parts.pop() || "";
+
+    for (const block of parts) {
+      const dataLines = block
+        .split(/\r?\n/)
+        .filter((ln) => ln.startsWith("data:"))
+        .map((ln) => ln.slice(5).trim());
+      if (!dataLines.length) continue;
+      try {
+        const parsed = JSON.parse(dataLines.join("\n")) as HubImportProgressEvent;
+        onProgress(parsed);
+        if (parsed.stage === "error") {
+          throw new Error(parsed.message || "Hub import failed.");
+        }
+        if (parsed.stage === "ready") {
+          finalEvent = parsed;
+        }
+      } catch (e) {
+        if (e instanceof Error && e.message !== "Unexpected end of JSON input") {
+          throw e;
+        }
+      }
+    }
+  }
+
+  if (!finalEvent) {
+    throw new Error("Import stream closed before completion.");
+  }
+  return finalEvent;
+}
+
+export async function togglePinDataset(
+  datasetId: string,
+  pinned: boolean
+): Promise<{ dataset_id: string; is_pinned: boolean; expires_at?: string | null }> {
+  return requestJson(`${BASE_URL}/datasets/${encodeURIComponent(datasetId)}/pin`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ pinned }),
+    errorContext: "Could not update pin status",
+  });
 }

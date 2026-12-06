@@ -95,7 +95,13 @@ class DatasetService:
                 "size_kb": d.get("size_kb", 0.0),
                 "current_version": d.get("current_version", 1),
                 "source_format": d.get("source_format", "csv"),
-                "owner_id": d.get("owner_id", "public")
+                "owner_id": d.get("owner_id", "public"),
+                "is_sample": d.get("id") in self.PUBLIC_BENCHMARK_IDS,
+                "source_type": d.get("source_type", "benchmark" if d.get("id") in self.PUBLIC_BENCHMARK_IDS else "upload"),
+                "source_uri": d.get("source_uri", ""),
+                "is_sampled": bool(d.get("is_sampled", 0)),
+                "is_pinned": bool(d.get("is_pinned", 0)),
+                "expires_at": d.get("expires_at"),
             })
         return formatted
 

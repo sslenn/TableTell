@@ -235,7 +235,10 @@ class QualityScoringEngine:
                 outlier_count=c.get("outlier_count", 0),
                 outlier_pct=c.get("outlier_pct", 0.0),
                 distribution=c.get("distribution"),
-                categorical_stats=c.get("categorical_stats")
+                categorical_stats=c.get("categorical_stats"),
+                semi_structured_stats=c.get("semi_structured_stats"),
+                text_stats=c.get("text_stats"),
+                pii_stats=c.get("pii_stats"),
             )
             for c in profile.get("columns", [])
         ]

@@ -68,6 +68,8 @@ pnpm-debug.log*
 
 # Agent & Tool Caches
 .agents/
+.gstack/
+.tmp-*
 skills-lock.json
 
 # IDE & OS Metadata

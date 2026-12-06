@@ -88,6 +88,25 @@ def evaluate_uniqueness_rules(profile: Dict[str, Any]) -> Tuple[int, int, List[Q
         ))
         explanation = f"Detected {dup_rows:,} exact duplicate rows ({dup_pct}% of total)."
 
+    # Check normalized text duplicates across text columns
+    for col in profile.get("columns", []):
+        t_stats = col.get("text_stats") or {}
+        norm_dups = t_stats.get("normalized_duplicate_rows", 0)
+        if norm_dups > 0:
+            failed += 1
+            nd_pct = round((norm_dups / max(1, total_rows)) * 100, 2)
+            issues.append(QualityIssue(
+                rule_id="RULE_UNIQUENESS_TEXT_DUPLICATES",
+                dimension="uniqueness",
+                severity="warning" if nd_pct > 5.0 else "info",
+                affected_columns=[col["column_name"]],
+                affected_rows=norm_dups,
+                affected_pct=nd_pct,
+                evidence=f"Column '{col['column_name']}' has ~{norm_dups:,} normalized near-duplicate text entries ({nd_pct}%).",
+                proposed_action=f"Deduplicate normalized text entries in '{col['column_name']}' (case/punctuation-insensitive).",
+                approval_required=True
+            ))
+
     return passed, failed, issues, explanation
 
 
@@ -144,6 +163,74 @@ def evaluate_validity_rules(profile: Dict[str, Any]) -> Tuple[int, int, List[Qua
                 ))
             else:
                 passed += 1
+
+        # Check semi-structured nested JSON & mixed-type columns
+        semi = col.get("semi_structured_stats") or {}
+        if semi.get("is_nested_json"):
+            failed += 1
+            drift_keys = semi.get("schema_drift_keys") or []
+            drift_note = f" (schema drift on {len(drift_keys)} keys)" if drift_keys else ""
+            issues.append(QualityIssue(
+                rule_id="RULE_SEMISTRUCTURED_NESTED_JSON",
+                dimension="validity",
+                severity="info",
+                affected_columns=[col_name],
+                affected_rows=semi.get("json_object_rows", 0) + semi.get("json_array_rows", 0),
+                affected_pct=semi.get("nested_row_pct", 0.0),
+                evidence=f"Column '{col_name}' contains nested JSON objects/arrays{drift_note}.",
+                proposed_action=f"Auto-flatten nested JSON keys in '{col_name}' into queryable columns.",
+                approval_required=True
+            ))
+
+        if semi.get("is_mixed_type"):
+            failed += 1
+            sentinel_c = semi.get("sentinel_null_count", 0)
+            issues.append(QualityIssue(
+                rule_id="RULE_VALIDITY_MIXED_TYPES",
+                dimension="validity",
+                severity="warning",
+                affected_columns=[col_name],
+                affected_rows=max(1, sentinel_c),
+                affected_pct=round((max(1, sentinel_c) / max(1, total_rows)) * 100, 2),
+                evidence=f"Column '{col_name}' stores numeric strings ({semi.get('numeric_parse_pct', 0)}% numeric) mixed with {sentinel_c:,} sentinel/non-numeric tokens.",
+                proposed_action=f"Replace sentinel tokens ('N/A', '-', 'null') with NaN and coerce '{col_name}' to numeric.",
+                approval_required=False
+            ))
+
+        # Check text noise (HTML tags, mojibake/control chars)
+        t_stats = col.get("text_stats") or {}
+        noise_rows = (t_stats.get("html_tag_rows", 0) or 0) + (t_stats.get("encoding_noise_rows", 0) or 0)
+        if noise_rows > 0:
+            failed += 1
+            issues.append(QualityIssue(
+                rule_id="RULE_TEXT_ENCODING_HTML",
+                dimension="validity",
+                severity="warning",
+                affected_columns=[col_name],
+                affected_rows=noise_rows,
+                affected_pct=round((noise_rows / max(1, total_rows)) * 100, 2),
+                evidence=f"Column '{col_name}' contains stray HTML tags ({t_stats.get('html_tag_rows', 0):,} rows) or encoding/control noise ({t_stats.get('encoding_noise_rows', 0):,} rows).",
+                proposed_action=f"Scrub HTML markup, control characters, and Unicode noise in '{col_name}'.",
+                approval_required=False
+            ))
+
+        # Check regex PII hits
+        pii = col.get("pii_stats") or {}
+        pii_rows = pii.get("total_pii_rows", 0) or 0
+        if pii_rows > 0:
+            failed += 1
+            types_str = ", ".join(pii.get("types_detected", []))
+            issues.append(QualityIssue(
+                rule_id="RULE_PRIVACY_PII_DETECTED",
+                dimension="validity",
+                severity="critical",
+                affected_columns=[col_name],
+                affected_rows=pii_rows,
+                affected_pct=round((pii_rows / max(1, total_rows)) * 100, 2),
+                evidence=f"Column '{col_name}' contains potential PII ({types_str}) across ~{pii_rows:,} rows.",
+                proposed_action=f"Redact sensitive PII ({types_str}) in '{col_name}' with safe placeholders before sharing or modeling.",
+                approval_required=True
+            ))
 
     total_checks = passed + failed
     if total_checks == 0:

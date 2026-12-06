@@ -18,6 +18,10 @@ from app.schemas.dataset import DatasetSummary, DatasetDetail
 from app.schemas.quality import DatasetAuditReport
 from app.core.exceptions import DatasetNotFoundError
 from app.profiling.correlation import correlation_analyzer
+from app.cleaning.recipe_exporter import (
+    generate_python_cleaning_script,
+    generate_markdown_health_report,
+)
 
 router = APIRouter(prefix="/datasets", tags=["Datasets & Catalog"])
 
@@ -106,7 +110,7 @@ async def list_versions(
 async def export_dataset(
     dataset_id: str,
     version: Optional[int] = Query(None, description="Dataset version, defaults to latest/current"),
-    format: str = Query("csv", pattern="^(csv|tsv|json|parquet)$", description="Export format"),
+    format: str = Query("csv", pattern="^(csv|tsv|json|jsonl|parquet)$", description="Export format"),
     delimiter: Optional[str] = Query(None, description="Delimiter for CSV/TSV (e.g. ',', ';', '\\t')"),
     include_header: bool = Query(True, description="Whether to include column headers"),
     bom: bool = Query(True, description="Prepend UTF-8 BOM for Microsoft Excel compatibility"),
@@ -178,11 +182,79 @@ async def export_dataset(
                     "Access-Control-Expose-Headers": "Content-Disposition",
                 }
             )
+        elif format == "jsonl":
+            jsonl_text = df.to_json(orient="records", lines=True, date_format="iso", force_ascii=False)
+            out_name = _safe_download_filename(filename or f"{dataset_id}.jsonl")
+            if not out_name.endswith(".jsonl"):
+                out_name += ".jsonl"
+            return Response(
+                content=jsonl_text.encode("utf-8"),
+                media_type="application/x-ndjson; charset=utf-8",
+                headers={
+                    "Content-Disposition": f'attachment; filename="{out_name}"',
+                    "Access-Control-Expose-Headers": "Content-Disposition",
+                }
+            )
         else:
             raise HTTPException(status_code=400, detail=f"Unsupported format: {format}")
 
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Dataset export failed: {str(e)}")
+
+
+@router.get("/{dataset_id}/export-recipe")
+async def export_cleaning_recipe(
+    dataset_id: str,
+    format: str = Query("python", pattern="^(python|markdown)$", description="Recipe format: python (.py) or markdown (.md)"),
+    version: Optional[int] = Query(None),
+    current_user: AuthenticatedUser = Depends(get_current_user),
+):
+    """
+    Exports a deterministic, reproducible Python cleaning script (.py)
+    or a shareable Markdown Data Health Report (.md) for Colab, GitHub, or NGO reporting.
+    """
+    try:
+        detail = dataset_service.get_dataset_detail(dataset_id, owner_id=current_user.user_id)
+        audit = quality_service.get_dataset_audit(dataset_id, version=version, force_recompute=False)
+    except Exception as e:
+        raise HTTPException(status_code=404, detail=f"Dataset '{dataset_id}' not found: {str(e)}")
+
+    versions = detail.get("versions") or []
+    changelog = versions[-1].get("changelog") if versions else []
+    source_filename = detail.get("original_filename") or f"{dataset_id}.parquet"
+
+    if format == "python":
+        content = generate_python_cleaning_script(
+            dataset_id=dataset_id,
+            audit=audit,
+            source_filename=source_filename,
+            changelog=changelog,
+        )
+        out_name = _safe_download_filename(f"clean_{dataset_id}.py")
+        return Response(
+            content=content.encode("utf-8"),
+            media_type="text/x-python; charset=utf-8",
+            headers={
+                "Content-Disposition": f'attachment; filename="{out_name}"',
+                "Access-Control-Expose-Headers": "Content-Disposition",
+            },
+        )
+    else:
+        content = generate_markdown_health_report(
+            dataset_id=dataset_id,
+            audit=audit,
+            source_filename=source_filename,
+            changelog=changelog,
+        )
+        out_name = _safe_download_filename(f"health_report_{dataset_id}.md")
+        return Response(
+            content=content.encode("utf-8"),
+            media_type="text/markdown; charset=utf-8",
+            headers={
+                "Content-Disposition": f'attachment; filename="{out_name}"',
+                "Access-Control-Expose-Headers": "Content-Disposition",
+            },
+        )
 
 
 @router.delete("/{dataset_id}", response_model=Dict[str, Any])
@@ -203,6 +275,36 @@ async def delete_dataset(dataset_id: str, current_user: AuthenticatedUser = Depe
 
 class RenameDatasetRequest(BaseModel):
     new_name: str = Field(..., min_length=1, max_length=120, description="New dataset name or identifier")
+
+
+class PinDatasetRequest(BaseModel):
+    pinned: bool = Field(..., description="Pin hub dataset to exempt from 7-day auto-eviction")
+
+
+@router.post("/{dataset_id}/pin", response_model=Dict[str, Any])
+async def toggle_pin_dataset(
+    dataset_id: str,
+    req: PinDatasetRequest,
+    current_user: AuthenticatedUser = Depends(get_current_user),
+):
+    """Pins or unpins a hub-imported dataset to protect it from 7-day auto-eviction."""
+    try:
+        dataset_service.get_dataset_detail(dataset_id, owner_id=current_user.user_id)
+        updated = metadata_repo.set_dataset_pinned(dataset_id, req.pinned, owner_id=current_user.user_id)
+        if not updated:
+            raise HTTPException(status_code=404, detail=f"Dataset '{dataset_id}' not found")
+        return {
+            "status": "success",
+            "dataset_id": dataset_id,
+            "is_pinned": bool(updated.get("is_pinned", 0)),
+            "expires_at": updated.get("expires_at"),
+        }
+    except DatasetNotFoundError:
+        raise HTTPException(status_code=404, detail=f"Dataset '{dataset_id}' not found")
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to update pin state: {str(e)}")
 
 
 @router.post("/{dataset_id}/rename", response_model=Dict[str, Any])

@@ -1,50 +1,24 @@
 """
-CSV and file ingestion pipeline for TableTell.
-Preserves immutable raw dataset and converts into analytical Parquet format.
+Universal file ingestion pipeline for TableTell.
+Preserves immutable raw dataset and converts tabular, semi-structured,
+and text-rich files into analytical Parquet format.
 """
 
 from pathlib import Path
 from typing import Dict, Any, Tuple
-import io
 import pandas as pd
 from app.ingestion.schema_inference import normalize_column_name
+from app.ingestion.universal_reader import read_universal_file
 from app.storage.parquet_store import parquet_store
-from app.core.exceptions import InvalidFileError
 
 
 def read_tabular_file(file_content: bytes, filename: str) -> pd.DataFrame:
     """
-    Safely reads file content with multi-encoding fallback and malformed line tolerance.
+    Safely reads tabular, semi-structured, or text-rich file content with
+    multi-encoding fallback and malformed line tolerance.
     """
-    lower = filename.lower()
-    
-    if lower.endswith(".csv"):
-        encodings = ["utf-8", "utf-8-sig", "latin-1", "cp1252"]
-        last_error = None
-        for enc in encodings:
-            try:
-                # Try reading with pandas
-                df = pd.read_csv(io.BytesIO(file_content), encoding=enc, on_bad_lines="skip")
-                return df
-            except Exception as e:
-                last_error = e
-                continue
-        raise InvalidFileError(f"Failed to parse CSV with supported encodings: {last_error}")
-
-    elif lower.endswith((".xlsx", ".xls")):
-        try:
-            return pd.read_excel(io.BytesIO(file_content))
-        except Exception as e:
-            raise InvalidFileError(f"Failed to parse Excel file: {e}")
-
-    elif lower.endswith(".parquet"):
-        try:
-            return pd.read_parquet(io.BytesIO(file_content))
-        except Exception as e:
-            raise InvalidFileError(f"Failed to parse Parquet file: {e}")
-
-    else:
-        raise InvalidFileError(f"Unsupported file format for: '{filename}'")
+    df, _ = read_universal_file(file_content, filename)
+    return df
 
 
 def ingest_file_to_storage(
@@ -54,23 +28,34 @@ def ingest_file_to_storage(
 ) -> Tuple[Path, Path, pd.DataFrame]:
     """
     1. Preserves raw file immutably in data_lake/raw/
-    2. Standardizes column headers to snake_case
-    3. Writes version 1 Parquet file in data_lake/processed/
-    4. Also writes legacy alias in data_lake/ for backward compatibility
+    2. Parses CSV, TSV, Excel, Parquet, JSON, JSONL/NDJSON, XML, or Log files
+    3. Standardizes column headers to snake_case
+    4. Writes version 1 Parquet file in data_lake/processed/
+    5. Also writes legacy alias in data_lake/ for backward compatibility
     Returns: (raw_path, parquet_path, df)
     """
     ext = Path(filename).suffix.lstrip(".") or "csv"
     raw_path = parquet_store.get_raw_path(dataset_id, extension=ext)
-    
+
     # Save raw file content immutably
     with open(raw_path, "wb") as f:
         f.write(file_content)
 
-    # Parse dataframe safely
-    df = read_tabular_file(file_content, filename)
+    # Parse dataframe safely using universal reader
+    df, _meta = read_universal_file(file_content, filename)
 
-    # Standardize column headers
-    df.columns = [normalize_column_name(c) for c in df.columns]
+    # Standardize column headers (ensure uniqueness after normalization)
+    seen: Dict[str, int] = {}
+    clean_cols = []
+    for c in df.columns:
+        base = normalize_column_name(str(c))
+        if base in seen:
+            seen[base] += 1
+            clean_cols.append(f"{base}_{seen[base]}")
+        else:
+            seen[base] = 0
+            clean_cols.append(base)
+    df.columns = clean_cols
 
     # Save initial Version 1 Parquet
     v1_parquet_path = parquet_store.get_version_parquet_path(dataset_id, version=1)

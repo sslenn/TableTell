@@ -14,6 +14,7 @@ from app.api.audit import router as audit_router
 from app.api.assistant import router as assistant_router
 from app.api.health import router as health_router
 from app.api.usage import router as usage_router
+from app.api.hubs import router as hubs_router
 
 api_router = APIRouter()
 
@@ -38,6 +39,7 @@ api_router.include_router(cleaning_router, dependencies=protected_deps)
 api_router.include_router(analytics_router, dependencies=protected_deps)
 api_router.include_router(chat_router, dependencies=protected_deps)
 api_router.include_router(audit_router, dependencies=protected_deps)
+api_router.include_router(hubs_router, dependencies=protected_deps)
 api_router.include_router(assistant_router, dependencies=[Depends(get_optional_user)])
 
 # Public endpoints (Docker and Coolify healthchecks)

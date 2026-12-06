@@ -43,7 +43,7 @@ class UniversalChunk:
 
 class UniversalModelService:
     """
-    OpenAI-compatible and custom Router service adapter (e.g. router.dockified.com / v1).
+    OpenAI-compatible and custom Router service adapter (e.g. https://api.openai.com/v1).
     Provides `.generate_content()` and `.generate_content_stream()` matching Google GenAI API.
     """
     def __init__(self, api_key: str, endpoint: str):
@@ -86,8 +86,8 @@ class UniversalModelService:
         return payload
 
     def _candidate_models(self, primary_model: str) -> List[str]:
-        candidates = [primary_model]
-        for fallback in ["agy/gemini-3.8-flash-high", "gemini-2.5-flash", "gemini-2.0-flash", "gpt-4o-mini"]:
+        candidates = [primary_model] if primary_model else []
+        for fallback in ["gemini-2.5-flash", "gemini-2.0-flash", "gpt-4o-mini"]:
             if fallback not in candidates:
                 candidates.append(fallback)
         return candidates
@@ -179,12 +179,10 @@ class GoogleGenAIModelService:
         self.api_key = api_key
 
     def _normalize_model(self, model: str) -> str:
-        clean = (model or "").strip()
-        if "/" in clean:
-            clean = clean.split("/")[-1]
-        if clean in ("gemini-3.8-flash-high", "gemini-3.8-flash", ""):
+        raw = (model or "").strip()
+        if not raw or "/" in raw:
             return "gemini-2.5-flash"
-        return clean
+        return raw
 
     def _candidate_models(self, primary_model: str) -> List[str]:
         norm = self._normalize_model(primary_model)
@@ -283,14 +281,15 @@ class GoogleGenAIClient:
 
 
 SYSTEM_PROMPT = """You are TableTell, an expert AI Data Analyst and Business Intelligence Engineer.
-Your task is to write high-efficiency, clean SQL for DuckDB to answer user analytical questions.
+Your task is to write high-efficiency, clean SQL for DuckDB to answer user analytical questions on tabular, semi-structured (JSON/logs), and text-rich datasets.
 
 RULES FOR DUCKDB SQL:
 1. TARGET TABLE: Always query from the table named '{dataset_id}'.
 2. COLUMN NAMES: Strictly use exact column names from the provided schema. Wrap column names in double quotes if needed.
 3. AGGREGATIONS: Use standard SQL aggregations (SUM, AVG, COUNT, MIN, MAX, STDDEV_SAMP, MEDIAN, QUANTILE_CONT, CORR, GROUP BY, ORDER BY, LIMIT).
-4. LIMIT: Do NOT artificially restrict GROUP BY categorical queries with small limits unless the user explicitly requested a top N (e.g. 'top 5'). When aggregating by category, allow returning all groups. If the user asks for 'all rows', 'all records', or raw data, allow up to LIMIT 1000.
-5. NO MARKDOWN: Output ONLY the executable SQL query inside a ```sql ``` block. No conversational fluff outside.
+4. TEXT & SEMI-STRUCTURED QUERIES: For long text, review, or log columns, use DuckDB text/JSON functions such as LENGTH(col), array_length(string_split(trim(col), ' ')) for word counts, LOWER(col) LIKE '%keyword%', regexp_matches(col, '...'), or json_extract_string(col, '$.key') when querying unflattened JSON string columns. When asked to inspect noisy, longest, or matching text records, return concise relevant columns with LIMIT 25.
+5. LIMIT: Do NOT artificially restrict GROUP BY categorical queries with small limits unless the user explicitly requested a top N (e.g. 'top 5'). When aggregating by category, allow returning all groups. If the user asks for 'all rows', 'all records', or raw data, allow up to LIMIT 1000.
+6. NO MARKDOWN: Output ONLY the executable SQL query inside a ```sql ``` block. No conversational fluff outside.
 """
 
 
@@ -318,7 +317,7 @@ def get_gemini_client(api_key: Optional[str] = None):
 
     # Router/Proxy or OpenAI-format key
     if endpoint or chosen_key.startswith("sk-"):
-        target_endpoint = endpoint or "https://router.dockified.com/v1"
+        target_endpoint = endpoint or "https://api.openai.com/v1"
         return UniversalClient(api_key=chosen_key, endpoint=target_endpoint)
 
     # Native Google GenAI SDK fallback

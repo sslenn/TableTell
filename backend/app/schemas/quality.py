@@ -61,6 +61,9 @@ class ColumnStat(BaseModel):
     outlier_pct: float = 0.0
     distribution: Optional[DistributionProfile] = None
     categorical_stats: Optional[Dict[str, Any]] = None
+    semi_structured_stats: Optional[Dict[str, Any]] = None
+    text_stats: Optional[Dict[str, Any]] = None
+    pii_stats: Optional[Dict[str, Any]] = None
 
 
 class DimensionAuditRule(BaseModel):

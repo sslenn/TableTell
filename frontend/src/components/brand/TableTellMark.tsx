@@ -13,9 +13,9 @@ export function TableTellMark({
   size = 28,
   dark = false,
 }: TableTellMarkProps) {
-  const active = dark ? "#FFFFFF" : "var(--ink-primary, #141210)";
+  const active = dark ? "#F8FAFC" : "var(--ink-primary, #141210)";
   const accent = dark ? "#F59E0B" : "var(--brand-dot-accent, #D97706)";
-  const muted = dark ? "rgba(214,211,209,0.28)" : "rgba(20,18,16,0.16)";
+  const muted = dark ? "rgba(148,163,184,0.36)" : "rgba(20,18,16,0.16)";
 
   return (
     <svg

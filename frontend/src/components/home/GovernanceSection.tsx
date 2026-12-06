@@ -1,5 +1,13 @@
 import Link from "next/link";
-import { ArrowRight, Ban, Check, Database, FileCode2, Lock, ShieldCheck } from "lucide-react";
+import {
+  ArrowRight,
+  Ban,
+  Check,
+  Database,
+  FileCode2,
+  Lock,
+  ShieldCheck,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const TRUST_BULLETS = [
@@ -10,34 +18,34 @@ const TRUST_BULLETS = [
 
 interface AccessLogRow {
   label: string;
-  status: "ALLOWED" | "BLOCKED";
+  status: "Allowed" | "Blocked";
   icon: typeof Database;
 }
 
 const ACCESS_LOG_ROWS: AccessLogRow[] = [
   {
     label: "Read Parquet schema digest",
-    status: "ALLOWED",
+    status: "Allowed",
     icon: FileCode2,
   },
   {
     label: "Run local DuckDB SELECT",
-    status: "ALLOWED",
+    status: "Allowed",
     icon: Database,
   },
   {
     label: "Send raw table rows to LLM",
-    status: "BLOCKED",
+    status: "Blocked",
     icon: Ban,
   },
   {
     label: "Publish cleaned Parquet v2",
-    status: "ALLOWED",
+    status: "Allowed",
     icon: ShieldCheck,
   },
   {
     label: "Mutating SQL (DROP / DELETE)",
-    status: "BLOCKED",
+    status: "Blocked",
     icon: Lock,
   },
 ];
@@ -49,21 +57,26 @@ export function GovernanceSection() {
       className="w-full bg-[#F8F7F4] py-24 px-6 sm:px-8"
     >
       <div className="mx-auto flex max-w-[1100px] flex-col items-center gap-12 lg:flex-row lg:gap-20">
-        {/* Left Copy Column */}
+        {/* Left Editorial Copy Column */}
         <div className="flex-1 max-w-[520px]">
-          <p className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-[#D97706]">
-            BUILT FOR TEAMS WHERE DATA TRUST ISN&apos;T OPTIONAL
-          </p>
+          <div className="flex items-center gap-2.5 font-mono text-xs text-[#78716C]">
+            <span className="text-[#D97706]">04</span>
+            <span className="h-px w-6 bg-[#D6D3D1]" />
+            <span>Privacy &amp; Execution</span>
+          </div>
 
-          <h2 className="mt-3 text-[clamp(32px,4vw,46px)] font-normal tracking-[-0.025em] leading-[1.1] text-[#141210]">
-            Your data stays yours.
+          <h2 className="mt-4 text-[clamp(32px,4vw,46px)] font-normal tracking-[-0.025em] leading-[1.12] text-[#141210]">
+            Your tables never leave{" "}
+            <span className="bg-[linear-gradient(135deg,#141210_20%,#B45309_100%)] bg-clip-text text-transparent">
+              the lakehouse.
+            </span>
           </h2>
 
           <p className="mt-4 text-[16px] leading-[1.65] text-[#57534E]">
             TableTell executes every analytical query locally inside a read-only
             DuckDB engine over your versioned Parquet files. When generating
             SQL, only lightweight schema digests are referenced—your raw rows
-            never leave your workspace.
+            stay strictly inside your workspace.
           </p>
 
           <ul className="mt-8 space-y-4">
@@ -92,8 +105,8 @@ export function GovernanceSection() {
         <div className="flex w-full flex-1 justify-center lg:justify-end">
           <div className="flex w-full max-w-[420px] flex-col gap-2.5 rounded-[20px] border border-[#E7E5E4] bg-white p-6 shadow-[0_8px_30px_rgba(20,18,16,0.04)]">
             <div className="mb-1 flex items-center justify-between gap-2">
-              <span className="text-[12px] font-bold uppercase tracking-[0.06em] text-[#57534E]">
-                DATA ACCESS LOG
+              <span className="font-mono text-xs font-semibold text-[#57534E]">
+                Data Access Log
               </span>
               <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#059669]">
                 <span className="h-2 w-2 rounded-full bg-[#059669]" />
@@ -103,7 +116,7 @@ export function GovernanceSection() {
 
             {ACCESS_LOG_ROWS.map((row) => {
               const Icon = row.icon;
-              const isBlocked = row.status === "BLOCKED";
+              const isBlocked = row.status === "Blocked";
               return (
                 <div
                   key={row.label}
@@ -127,7 +140,7 @@ export function GovernanceSection() {
 
                   <span
                     className={cn(
-                      "shrink-0 rounded-full px-2.5 py-0.5 font-mono text-[10px] font-bold tracking-[0.04em]",
+                      "shrink-0 rounded-full px-2.5 py-0.5 font-mono text-[11px] font-semibold",
                       isBlocked
                         ? "bg-red-50 text-red-600"
                         : "bg-[#FEF3C7] text-[#B45309]"

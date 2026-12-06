@@ -249,7 +249,13 @@ function flagCellClass(flag: RawFlag): string {
   return "text-[#57534E]";
 }
 
-function RawPreview({ raw }: { raw: RawSnapshot }) {
+function RawPreview({
+  raw,
+  onSwitchToClean,
+}: {
+  raw: RawSnapshot;
+  onSwitchToClean: () => void;
+}) {
   return (
     <div className="grid lg:grid-cols-12">
       <div className="border-b border-[#E7E5E4] bg-[#FFFBEB]/40 p-5 text-left lg:col-span-6 lg:border-r lg:border-b-0">
@@ -345,9 +351,19 @@ function RawPreview({ raw }: { raw: RawSnapshot }) {
           </div>
         </div>
 
-        <p className="mt-4 border-t border-[#E7E5E4]/80 pt-3 text-[11.5px] text-[#78716C]">
-          Flip to Cleaned Parquet v2 to see the verified answer.
-        </p>
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#E7E5E4]/80 pt-3">
+          <span className="text-[11.5px] text-[#78716C]">
+            Flip to cleaned Parquet to see verified SQL
+          </span>
+          <button
+            type="button"
+            onClick={onSwitchToClean}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#1C1917] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#D97706]"
+          >
+            <Wand2 className="h-3.5 w-3.5" />
+            <span>View Cleaned Parquet v2</span>
+          </button>
+        </div>
       </div>
     </div>
   );
@@ -498,7 +514,7 @@ export function HeroInteractive() {
   return (
     <section
       id="hero"
-      className="relative overflow-hidden rounded-b-[40px] bg-[linear-gradient(180deg,#FFFFFF_0%,#FAF4E8_100%)] pt-16 pb-24 sm:pt-20 sm:pb-28"
+      className="tt-workbench-hero relative overflow-hidden border-b border-[#CBD5E1] pt-12 pb-20 sm:pt-16 sm:pb-24"
     >
       {/* Diagonal Animated Beam Backdrop */}
       <div
@@ -527,21 +543,38 @@ export function HeroInteractive() {
         </div>
       </div>
 
-      {/* Hero Header */}
-      <div className="relative z-10 mx-auto max-w-3xl px-6 text-center">
-        <h1 className="bg-[linear-gradient(135deg,#141210_20%,#B45309_100%)] bg-clip-text text-[clamp(30px,5vw,48px)] font-normal leading-[1.15] tracking-[-0.03em] text-transparent">
-          TableTell: Clean Data &amp; Instant DuckDB Analytics
-        </h1>
-        <p className="mx-auto mt-5 max-w-[640px] text-[16px] font-medium leading-[1.45] text-[#57534E] sm:text-[18px]">
-          Ask your data question. TableTell catalogs raw files into versioned
-          Parquet, verifies data quality, and runs read-only DuckDB SQL in
-          milliseconds.
-        </p>
-      </div>
+      <div className="relative z-10 mx-auto grid max-w-[1240px] items-end gap-10 px-6 lg:grid-cols-[minmax(0,0.72fr)_minmax(560px,1.28fr)] lg:px-10">
+        {/* Hero Header */}
+        <div className="tt-workbench-header max-w-[500px] text-left">
+          <div className="mb-6 flex items-center gap-3 font-mono text-[11px] font-semibold tracking-[0.08em] text-[#2563EB]">
+            <span className="h-px w-8 bg-[#2563EB]" />
+            <span>UNIVERSAL DATA HEALTH &amp; OPEN-HUB STUDIO</span>
+          </div>
+          <h1 className="tt-hero-title text-[clamp(38px,5vw,68px)] font-semibold leading-[0.98] tracking-[-0.055em]">
+            Audit &amp; clean any dataset
+            <br />
+            <span>before you trust it.</span>
+          </h1>
+          <p className="tt-hero-copy mt-6 max-w-[440px] text-[16px] leading-[1.65] text-[#475569] sm:text-[18px]">
+            Upload messy CSV, JSONL, logs, or browse Hugging Face &amp; Kaggle
+            with a 2-second Health Peek. Scrub PII &amp; noise, query on DuckDB,
+            and export clean data with a reproducible Python script.
+          </p>
+          <div className="mt-8 grid max-w-[440px] grid-cols-2 border-y border-[#CBD5E1] py-4 text-left">
+            <div className="border-r border-[#CBD5E1] pr-4">
+              <div className="font-mono text-[11px] text-[#64748B]">OPEN HUBS + FILES</div>
+              <div className="mt-1 text-sm font-semibold text-[#0F172A]">CSV, JSONL, HF &amp; Kaggle</div>
+            </div>
+            <div className="pl-4">
+              <div className="font-mono text-[11px] text-[#64748B]">REPRODUCIBLE OUTPUT</div>
+              <div className="mt-1 text-sm font-semibold text-[#0F172A]">Parquet, JSONL &amp; .py</div>
+            </div>
+          </div>
+        </div>
 
-      {/* Interactive Prompt Card + Output Preview */}
-      <div className="relative z-10 mx-auto mt-12 max-w-[780px] px-6">
-        <div className="tt-glow-pulse rounded-[20px] border-[1.5px] border-[#D6D3D1] bg-white p-5 transition-colors focus-within:border-[#D97706] sm:px-6 sm:pt-5 sm:pb-4">
+        {/* Interactive Prompt Card + Output Preview */}
+        <div className="tt-workbench-demo relative mt-4 lg:mt-0">
+        <div className="tt-glow-pulse tt-workbench-panel rounded-[10px] border-[1.5px] border-[#94A3B8] bg-white p-5 transition-colors focus-within:border-[#2563EB] sm:px-6 sm:pt-5 sm:pb-4">
           {/* Top row: TableTell identity + clickable scenario pills */}
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex items-center gap-2">
@@ -642,9 +675,23 @@ export function HeroInteractive() {
               <span className="truncate font-medium text-[#141210]">
                 {activeQueryLabel}
               </span>
-              <span className="inline-flex shrink-0 items-center gap-1.5 font-mono text-[11px] text-[#059669]">
-                <span className="inline-block h-1.5 w-1.5 rounded-full bg-[#059669]" />
-                {isRunning ? "executing..." : "verified answer"}
+              <span
+                className={cn(
+                  "inline-flex shrink-0 items-center gap-1.5 font-mono text-[11px]",
+                  dataMode === "raw" ? "text-red-700" : "text-[#059669]"
+                )}
+              >
+                <span
+                  className={cn(
+                    "inline-block h-1.5 w-1.5 rounded-full",
+                    dataMode === "raw" ? "bg-red-500" : "bg-[#059669]"
+                  )}
+                />
+                {isRunning
+                  ? "executing..."
+                  : dataMode === "raw"
+                    ? "unverified raw csv"
+                    : "verified answer"}
               </span>
             </div>
 
@@ -694,7 +741,10 @@ export function HeroInteractive() {
             </div>
 
             {dataMode === "raw" ? (
-              <RawPreview raw={RAW_BY_ID[scenario.id] ?? RAW_BY_ID.churn} />
+              <RawPreview
+                raw={RAW_BY_ID[scenario.id] ?? RAW_BY_ID.churn}
+                onSwitchToClean={() => setDataMode("clean")}
+              />
             ) : (
               <>
             {/* 3-step horizontal pipeline strip */}
@@ -794,7 +844,14 @@ export function HeroInteractive() {
                   </div>
                 </div>
 
-                <div className="mt-4 flex items-center justify-end border-t border-[#E7E5E4]/80 pt-3">
+                <div className="mt-4 flex items-center justify-between border-t border-[#E7E5E4]/80 pt-3">
+                  <button
+                    type="button"
+                    onClick={() => setDataMode("raw")}
+                    className="cursor-pointer text-xs font-medium text-[#78716C] transition-colors hover:text-[#141210]"
+                  >
+                    ← Compare Raw CSV
+                  </button>
                   <Link
                     href="/studio"
                     className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#B45309] transition-colors hover:text-[#141210]"
@@ -811,8 +868,8 @@ export function HeroInteractive() {
         )}
       </div>
 
-      {/* Trust Micro-line */}
-      <div className="relative z-10 mt-5 flex flex-wrap items-center justify-center gap-1.5 px-6 text-center text-[13px]">
+        {/* Trust Micro-line */}
+        <div className="relative z-10 mt-5 flex flex-wrap items-center gap-1.5 px-1 text-left text-[13px] lg:col-start-2">
         <ShieldCheck className="h-4 w-4 shrink-0 text-[#059669]" />
         <span className="font-semibold text-[#141210]">
           With Local DuckDB + Parquet.
@@ -820,6 +877,7 @@ export function HeroInteractive() {
         <span className="text-[#57534E]">
           Your raw dataset rows stay in your workspace.
         </span>
+        </div>
       </div>
     </section>
   );

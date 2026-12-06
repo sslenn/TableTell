@@ -14,6 +14,7 @@ from app.profiling.column_stats import (
     compute_categorical_stats
 )
 from app.profiling.distribution import compute_column_distribution, compute_dataset_distribution_topology
+from app.profiling.text_and_semi_structured import analyze_text_and_semi_structured
 
 
 class DatasetProfiler:
@@ -104,12 +105,22 @@ class DatasetProfiler:
                 sample_values=sample_vals
             )
 
+            semi_structured_stats = None
+            text_stats = None
+            pii_stats = None
+
             if not sample_df.empty and col in sample_df.columns:
                 if semantic_type == "numeric":
                     num_stats = compute_numeric_stats(sample_df[col])
                     dist_profile = compute_column_distribution(sample_df[col], col, total_rows)
                 elif semantic_type in ["categorical", "boolean"] or stat_info["variable_type"] == "Categorical":
                     cat_stats = compute_categorical_stats(sample_df[col], distinct_count=dist_c, total_rows=total_rows)
+
+                if semantic_type != "numeric" and not any(t in dtype.upper() for t in ["INT", "FLOAT", "DOUBLE", "DECIMAL", "BOOL", "DATE", "TIMESTAMP"]):
+                    unstructured = analyze_text_and_semi_structured(sample_df[col], col, total_rows)
+                    semi_structured_stats = unstructured.get("semi_structured_stats")
+                    text_stats = unstructured.get("text_stats")
+                    pii_stats = unstructured.get("pii_stats")
 
             has_cat_outliers = bool(cat_stats and (
                 cat_stats.get("rare_count", 0) > 0 or
@@ -149,7 +160,10 @@ class DatasetProfiler:
                 "outlier_count": outlier_count,
                 "outlier_pct": outlier_pct,
                 "distribution": dist_profile.model_dump() if dist_profile else None,
-                "categorical_stats": cat_stats
+                "categorical_stats": cat_stats,
+                "semi_structured_stats": semi_structured_stats,
+                "text_stats": text_stats,
+                "pii_stats": pii_stats,
             })
 
         topology = compute_dataset_distribution_topology(column_stats)

@@ -13,27 +13,27 @@ const FAQ_ITEMS: FaqItem[] = [
   {
     question: "What is TableTell?",
     answer:
-      "TableTell is a self-contained Data Catalog, automated Data Quality profiler, and local DuckDB analytics workspace. Upload CSV, Excel, or Parquet files, inspect and repair data quality issues with versioned Parquet storage, and query verified tables in plain language.",
+      "TableTell is a Universal Data Health, Cleaning, and DuckDB Analytics Studio built for students, NGOs, and AI builders. Upload tabular or semi-structured files—or browse Hugging Face, Kaggle, and GitHub URLs directly—audit data health, scrub PII and noise, query insights in plain English, and export clean data with reproducible Python scripts.",
   },
   {
-    question: "How does TableTell handle messy or dirty datasets?",
+    question: "What file formats and open data hubs does TableTell support?",
     answer:
-      "Before you analyze anything, TableTell profiles every column for nulls, duplicate primary keys, type mismatches, outliers, and correlations—assigning a clear health score out of 100. You can review a deterministic cleaning plan and publish a new cleaned Parquet version without ever overwriting your raw file.",
+      "TableTell ingests CSV, TSV, Excel (.xlsx/.xls), Apache Parquet, JSON, JSONL/NDJSON, XML, and Log files into versioned Parquet. Inside Data Catalog -> Discover Hubs, you can also search Hugging Face (with a 2-second pre-import Quick Health Peek), connect Kaggle via optional BYOK credentials, or fetch any public HTTPS / GitHub Raw dataset URL.",
   },
   {
-    question: "What file formats and storage engine does TableTell use?",
+    question: "How does TableTell clean messy semi-structured, text, and survey data?",
     answer:
-      "You can ingest CSV, Excel (.xlsx), or Apache Parquet files. TableTell automatically infers strict schemas and stores every dataset version as compressed columnar Parquet queried directly inside DuckDB in milliseconds.",
+      "TableTell profiles every column for nulls, exact & near-duplicate text, nested JSON schema drift, mixed-type strings ('N/A', '-'), stray HTML/encoding noise, and regex-detected PII (emails, phone numbers, IPs). You review a deterministic cleaning plan and publish a verified v2 snapshot without ever overwriting your raw file.",
   },
   {
-    question: "Do my raw dataset rows get sent to third-party AI models?",
+    question: "Can I use TableTell outputs in Jupyter, Colab, or NGO reports?",
     answer:
-      "No. TableTell grounds SQL generation on your schema digest and column metadata—not your raw table rows. Queries execute locally inside DuckDB in read-only mode, and you can also bring your own Gemini API key (BYOK) at any time.",
+      "Yes. From Data Quality, you can export your cleaned dataset as Parquet, CSV, TSV, JSON, or JSONL—plus download a standalone reproducible Python cleaning script (.py) for Colab/GitHub and a shareable Markdown Data Health Report (.md) for academic or donor documentation.",
   },
   {
-    question: "What makes TableTell different from traditional BI or chat tools?",
+    question: "Do my raw dataset rows or Kaggle keys get leaked to third parties?",
     answer:
-      "Traditional BI assumes an engineering team already built clean ETL pipelines, while generic chat copilots compute answers over unverified spreadsheets. TableTell unites Data Catalog versioning, automated Data Quality cleaning, and transparent read-only DuckDB SQL in one workspace.",
+      "No. SQL generation is grounded on your schema digest rather than raw rows, queries run in read-only DuckDB with strict memory/timeout limits, and optional Kaggle BYOK credentials stay in your browser localStorage and are never persisted on the server.",
   },
 ];
 

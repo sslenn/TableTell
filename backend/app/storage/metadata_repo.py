@@ -142,6 +142,16 @@ class MetadataRepository:
             ds_cols = {r["name"] for r in conn.execute("PRAGMA table_info(datasets)").fetchall()}
             if "owner_id" not in ds_cols:
                 conn.execute("ALTER TABLE datasets ADD COLUMN owner_id TEXT NOT NULL DEFAULT 'public'")
+            if "source_type" not in ds_cols:
+                conn.execute("ALTER TABLE datasets ADD COLUMN source_type TEXT NOT NULL DEFAULT 'upload'")
+            if "source_uri" not in ds_cols:
+                conn.execute("ALTER TABLE datasets ADD COLUMN source_uri TEXT NOT NULL DEFAULT ''")
+            if "is_sampled" not in ds_cols:
+                conn.execute("ALTER TABLE datasets ADD COLUMN is_sampled INTEGER NOT NULL DEFAULT 0")
+            if "is_pinned" not in ds_cols:
+                conn.execute("ALTER TABLE datasets ADD COLUMN is_pinned INTEGER NOT NULL DEFAULT 0")
+            if "expires_at" not in ds_cols:
+                conn.execute("ALTER TABLE datasets ADD COLUMN expires_at TEXT DEFAULT NULL")
             conv_cols = {r["name"] for r in conn.execute("PRAGMA table_info(assistant_conversations)").fetchall()}
             if "owner_id" not in conv_cols:
                 conn.execute("ALTER TABLE assistant_conversations ADD COLUMN owner_id TEXT NOT NULL DEFAULT 'public'")
@@ -159,23 +169,71 @@ class MetadataRepository:
         raw_storage_path: Optional[str] = None,
         description: str = "",
         owner_id: str = "public",
+        source_type: str = "upload",
+        source_uri: str = "",
+        is_sampled: bool = False,
+        is_pinned: bool = False,
+        expires_at: Optional[str] = None,
     ) -> Dict[str, Any]:
         now = datetime.now(timezone.utc).isoformat()
         with self._get_connection() as conn:
             conn.execute(
                 """
-                INSERT INTO datasets (id, name, original_filename, source_format, created_at, updated_at, raw_storage_path, current_version, description, owner_id)
-                VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
+                INSERT INTO datasets (
+                    id, name, original_filename, source_format, created_at, updated_at,
+                    raw_storage_path, current_version, description, owner_id,
+                    source_type, source_uri, is_sampled, is_pinned, expires_at
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(id) DO UPDATE SET
                     name=excluded.name,
                     updated_at=excluded.updated_at,
                     raw_storage_path=COALESCE(excluded.raw_storage_path, datasets.raw_storage_path),
-                    description=excluded.description
+                    description=excluded.description,
+                    source_type=excluded.source_type,
+                    source_uri=excluded.source_uri,
+                    is_sampled=excluded.is_sampled,
+                    expires_at=excluded.expires_at
                 """,
-                (dataset_id, name, original_filename, source_format, now, now, raw_storage_path, description, owner_id or "public")
+                (
+                    dataset_id, name, original_filename, source_format, now, now,
+                    raw_storage_path, description, owner_id or "public",
+                    source_type, source_uri, int(bool(is_sampled)), int(bool(is_pinned)), expires_at
+                )
             )
-        self.record_audit("dataset", dataset_id, "create_dataset", {"name": name, "format": source_format, "owner_id": owner_id})
+        self.record_audit("dataset", dataset_id, "create_dataset", {"name": name, "format": source_format, "owner_id": owner_id, "source_type": source_type})
         return self.get_dataset(dataset_id)
+
+    def set_dataset_pinned(self, dataset_id: str, is_pinned: bool, owner_id: Optional[str] = None) -> Optional[Dict[str, Any]]:
+        now = datetime.now(timezone.utc).isoformat()
+        with self._get_connection() as conn:
+            if owner_id and owner_id not in ("public", "local_analyst"):
+                conn.execute(
+                    "UPDATE datasets SET is_pinned = ?, expires_at = CASE WHEN ? = 1 THEN NULL ELSE expires_at END, updated_at = ? WHERE id = ? AND owner_id = ?",
+                    (int(bool(is_pinned)), int(bool(is_pinned)), now, dataset_id, owner_id)
+                )
+            else:
+                conn.execute(
+                    "UPDATE datasets SET is_pinned = ?, expires_at = CASE WHEN ? = 1 THEN NULL ELSE expires_at END, updated_at = ? WHERE id = ?",
+                    (int(bool(is_pinned)), int(bool(is_pinned)), now, dataset_id)
+                )
+        return self.get_dataset(dataset_id, owner_id=owner_id)
+
+    def list_expired_hub_datasets(self) -> List[Dict[str, Any]]:
+        now = datetime.now(timezone.utc).isoformat()
+        with self._get_connection() as conn:
+            rows = conn.execute(
+                """
+                SELECT id, owner_id, source_type, expires_at
+                FROM datasets
+                WHERE is_pinned = 0
+                  AND expires_at IS NOT NULL
+                  AND expires_at < ?
+                  AND source_type IN ('huggingface', 'kaggle', 'url')
+                """,
+                (now,)
+            ).fetchall()
+            return [dict(r) for r in rows]
 
     def get_dataset(self, dataset_id: str, owner_id: Optional[str] = None) -> Optional[Dict[str, Any]]:
         with self._get_connection() as conn:

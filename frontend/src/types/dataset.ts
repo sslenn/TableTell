@@ -7,6 +7,56 @@ export interface DatasetSummary {
   size_kb: number;
   current_version?: number;
   source_format?: string;
+  owner_id?: string;
+  is_sample?: boolean;
+  source_type?: "upload" | "benchmark" | "huggingface" | "kaggle" | "url" | string;
+  source_uri?: string;
+  is_sampled?: boolean;
+  is_pinned?: boolean;
+  expires_at?: string | null;
+}
+
+export interface HubDatasetItem {
+  provider: "huggingface" | "kaggle";
+  id: string;
+  title: string;
+  author: string;
+  description: string;
+  downloads: number;
+  likes: number;
+  tags: string[];
+  source_url: string;
+  gated?: boolean;
+  size_bytes?: number;
+  over_limit?: boolean;
+}
+
+export interface HubHealthPeek {
+  repo_id: string;
+  config: string;
+  split: string;
+  num_rows_total: number;
+  sample_rows_analyzed: number;
+  col_count: number;
+  will_sample_on_import: boolean;
+  estimated_health_score: number;
+  avg_null_pct: number;
+  pii_hits: number;
+  html_noise_hits: number;
+  duplicate_text_hits: number;
+  nested_json_cols: string[];
+  top_warnings: string[];
+}
+
+export interface HubImportProgressEvent {
+  stage: "fetching" | "parsing" | "profiling" | "ready" | "error";
+  progress_pct?: number;
+  message: string;
+  dataset_id?: string;
+  total_rows?: number;
+  total_cols?: number;
+  data_health_score?: number;
+  is_sampled?: boolean;
 }
 
 export interface HistogramBin {

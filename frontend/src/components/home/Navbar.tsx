@@ -75,12 +75,12 @@ export function Navbar() {
   }, []);
 
   return (
-    <header className="sticky top-0 z-50 w-full py-2">
-      <div className="mx-auto flex h-[50px] max-w-[1200px] items-center justify-between px-6 lg:px-10">
+    <header className="tt-workbench-nav sticky top-0 z-50 w-full border-b border-[#CBD5E1] py-0">
+      <div className="mx-auto flex h-[64px] max-w-[1240px] items-center justify-between px-6 lg:px-10">
         {/* Left: Floating white brand pill */}
         <Link
           href="/"
-          className="flex h-[52px] items-center gap-2.5 rounded-full border border-[#E7E5E4]/80 bg-white/95 px-4 text-[#141210] shadow-xs backdrop-blur-md transition-colors hover:border-[#D6D3D1] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D97706]"
+          className="flex h-[40px] items-center gap-2.5 border-r border-[#CBD5E1] pr-6 text-[#0F172A] transition-colors hover:text-[#2563EB] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]"
         >
           <TableTellMark size={24} />
           <TableTellWordmark className="text-[17px]" />
@@ -89,7 +89,7 @@ export function Navbar() {
         {/* Center: Floating white desktop navigation pill */}
         <nav
           aria-label="Primary navigation"
-          className="hidden h-[52px] items-center gap-1 rounded-full border border-[#E7E5E4] bg-white/95 px-3 shadow-xs backdrop-blur-md md:flex"
+          className="hidden h-[40px] items-center gap-1 px-4 md:flex"
         >
           {/* Product Dropdown */}
           <div
@@ -104,8 +104,8 @@ export function Navbar() {
               aria-haspopup="menu"
               onClick={() => setProductOpen((prev) => !prev)}
               className={cn(
-                "flex cursor-pointer items-center gap-1 rounded-full px-3 py-1.5 text-[15px] font-medium text-[#141210] transition-colors hover:bg-[#F8F7F4] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D97706]",
-                productOpen && "bg-[#F8F7F4]"
+                "flex cursor-pointer items-center gap-1 border-b-2 border-transparent px-3 py-1.5 text-[14px] font-medium text-[#334155] transition-colors hover:border-[#2563EB] hover:text-[#0F172A] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]",
+                productOpen && "border-[#2563EB] text-[#0F172A]"
               )}
             >
               <span>Product</span>
@@ -121,7 +121,7 @@ export function Navbar() {
               <div className="absolute left-0 top-full pt-2.5">
                 <div
                   role="menu"
-                  className="w-[340px] rounded-[20px] border border-[#E7E5E4] bg-white p-2.5 shadow-xl"
+                  className="w-[340px] border border-[#CBD5E1] bg-white p-2.5 shadow-[8px_8px_0_rgba(15,23,42,0.08)]"
                 >
                   {PRODUCT_ITEMS.map((item) => {
                     const Icon = item.icon;
@@ -131,7 +131,7 @@ export function Navbar() {
                         href={item.href}
                         role="menuitem"
                         onClick={() => setProductOpen(false)}
-                        className="group flex items-start gap-3 rounded-[14px] p-2.5 transition-colors hover:bg-[#F8F7F4]"
+                        className="group flex items-start gap-3 p-2.5 transition-colors hover:bg-[#EFF6FF]"
                       >
                         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-gradient-to-br from-[#3C3836] via-[#141210] to-[#1C1917] text-amber-400 shadow-xs">
                           <Icon className="h-4 w-4" />
@@ -156,7 +156,7 @@ export function Navbar() {
             <Link
               key={link.href}
               href={link.href}
-              className="rounded-full px-3 py-1.5 text-[15px] font-medium text-[#141210] transition-colors hover:bg-[#F8F7F4] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D97706]"
+              className="border-b-2 border-transparent px-3 py-1.5 text-[14px] font-medium text-[#334155] transition-colors hover:border-[#2563EB] hover:text-[#0F172A] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]"
             >
               {link.label}
             </Link>
@@ -164,16 +164,16 @@ export function Navbar() {
         </nav>
 
         {/* Right: Actions + Mobile Drawer Trigger */}
-        <div className="flex h-[52px] items-center gap-1.5 rounded-full border border-[#E7E5E4]/80 bg-white/95 px-2 shadow-xs backdrop-blur-md">
+        <div className="flex h-[40px] items-center gap-3 pl-4">
           <Link
             href="/sign-in"
-            className="hidden rounded-full px-3 py-2 text-[15px] font-medium text-[#141210] transition-colors hover:text-[#B45309] sm:inline-flex"
+            className="hidden px-2 py-2 text-[14px] font-medium text-[#334155] transition-colors hover:text-[#2563EB] sm:inline-flex"
           >
             Login
           </Link>
           <Link
             href="/studio"
-            className="inline-flex items-center justify-center rounded-full bg-[#1C1917] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#292524] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D97706] focus-visible:ring-offset-2"
+            className="inline-flex items-center justify-center bg-[#2563EB] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#1D4ED8] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2"
           >
             Open Workspace
           </Link>

@@ -6,7 +6,18 @@ from pathlib import Path
 from app.core.config import settings
 from app.core.exceptions import InvalidFileError, FileTooLargeError
 
-ALLOWED_EXTENSIONS = {".csv", ".parquet", ".xlsx", ".xls"}
+ALLOWED_EXTENSIONS = {
+    ".csv",
+    ".tsv",
+    ".parquet",
+    ".xlsx",
+    ".xls",
+    ".json",
+    ".jsonl",
+    ".ndjson",
+    ".xml",
+    ".log",
+}
 
 
 def validate_upload_file(filename: str, file_size_bytes: int):
