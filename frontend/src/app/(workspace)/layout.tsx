@@ -13,7 +13,13 @@ async function RuntimeWorkspaceShell({ children }: { children: ReactNode }) {
 export default function WorkspaceLayout({ children }: { children: ReactNode }) {
   return (
     <WorkspaceProvider>
-      <Suspense fallback={<WorkspaceShell clerkEnabled={false}>{children}</WorkspaceShell>}>
+      <Suspense
+        fallback={
+          <div className="flex min-h-screen w-full items-center justify-center bg-[#F8FAFC] text-sm font-medium text-[#475569]">
+            Loading workspace…
+          </div>
+        }
+      >
         <RuntimeWorkspaceShell>{children}</RuntimeWorkspaceShell>
       </Suspense>
     </WorkspaceProvider>
