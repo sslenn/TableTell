@@ -29,7 +29,7 @@ const CLERK_ENABLED = Boolean(
   process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY?.trim()
 );
 
-function ClerkWorkspaceGuard() {
+function ClerkWorkspaceGate({ children }: { children: ReactNode }) {
   const { isLoaded, isSignedIn } = useAuth();
   const router = useRouter();
 
@@ -39,7 +39,15 @@ function ClerkWorkspaceGuard() {
     }
   }, [isLoaded, isSignedIn, router]);
 
-  return null;
+  if (!isLoaded || !isSignedIn) {
+    return (
+      <div className="flex min-h-screen w-full items-center justify-center bg-[#F8FAFC] text-sm font-medium text-[#475569]">
+        {!isLoaded ? "Verifying session…" : "Redirecting to sign in…"}
+      </div>
+    );
+  }
+
+  return <>{children}</>;
 }
 
 function ClerkWorkspaceUser() {
@@ -430,9 +438,8 @@ export function WorkspaceShell({
     </div>
   );
 
-  return (
+  const workspaceBody = (
     <div className="flex min-h-screen bg-[#F8FAFC] text-[#0F172A]">
-      {isClerkEnabled && <ClerkWorkspaceGuard />}
       {/* Desktop Collapsible Sidebar */}
       <aside
         className={cn(
@@ -557,4 +564,10 @@ export function WorkspaceShell({
       </div>
     </div>
   );
+
+  if (isClerkEnabled) {
+    return <ClerkWorkspaceGate>{workspaceBody}</ClerkWorkspaceGate>;
+  }
+
+  return workspaceBody;
 }

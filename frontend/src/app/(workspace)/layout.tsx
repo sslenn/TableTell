@@ -2,11 +2,11 @@ import { Suspense, type ReactNode } from "react";
 import { connection } from "next/server";
 import { WorkspaceProvider } from "@/components/workspace/WorkspaceProvider";
 import { WorkspaceShell } from "@/components/workspace/WorkspaceShell";
-import { getServerClerkPublishableKey } from "@/lib/clerkConfig";
+import { resolveServerClerkPublishableKey } from "@/lib/clerkConfig";
 
 async function RuntimeWorkspaceShell({ children }: { children: ReactNode }) {
   await connection();
-  const clerkEnabled = Boolean(getServerClerkPublishableKey());
+  const clerkEnabled = Boolean(await resolveServerClerkPublishableKey());
   return <WorkspaceShell clerkEnabled={clerkEnabled}>{children}</WorkspaceShell>;
 }
 

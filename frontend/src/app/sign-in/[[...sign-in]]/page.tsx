@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { AuthSplitLayout } from "@/components/auth/AuthSplitLayout";
-import { getServerClerkPublishableKey } from "@/lib/clerkConfig";
+import { resolveServerClerkPublishableKey } from "@/lib/clerkConfig";
 
 export const metadata: Metadata = {
   title: "Login — TableTell",
@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 
 async function RuntimeSignIn() {
   await connection();
-  const hasClerkPublishableKey = Boolean(getServerClerkPublishableKey());
+  const hasClerkPublishableKey = Boolean(await resolveServerClerkPublishableKey());
   return (
     <AuthSplitLayout mode="sign-in" hasClerkKey={hasClerkPublishableKey} />
   );

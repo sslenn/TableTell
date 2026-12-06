@@ -2,11 +2,11 @@ import { Suspense, type ReactNode } from "react";
 import { connection } from "next/server";
 import { ClerkProvider } from "@clerk/nextjs";
 import { ClerkTokenBridge } from "@/components/providers/ClerkTokenBridge";
-import { getServerClerkPublishableKey } from "@/lib/clerkConfig";
+import { resolveServerClerkPublishableKey } from "@/lib/clerkConfig";
 
 async function RuntimeClerkProvider({ children }: { children: ReactNode }) {
   await connection();
-  const publishableKey = getServerClerkPublishableKey();
+  const publishableKey = await resolveServerClerkPublishableKey();
 
   if (!publishableKey) {
     return <>{children}</>;
