@@ -1,20 +1,33 @@
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
+import { connection } from "next/server";
 import { ClerkProvider } from "@clerk/nextjs";
 import { ClerkTokenBridge } from "@/components/providers/ClerkTokenBridge";
+import { getServerClerkPublishableKey } from "@/lib/clerkConfig";
 
-const hasClerkPublishableKey = Boolean(
-  process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY?.trim()
-);
+async function RuntimeClerkProvider({ children }: { children: ReactNode }) {
+  await connection();
+  const publishableKey = getServerClerkPublishableKey();
 
-export function AuthProvider({ children }: { children: ReactNode }) {
-  if (!hasClerkPublishableKey) {
+  if (!publishableKey) {
     return <>{children}</>;
   }
 
   return (
-    <ClerkProvider>
+    <ClerkProvider
+      publishableKey={publishableKey}
+      signInUrl="/sign-in"
+      signUpUrl="/sign-up"
+    >
       <ClerkTokenBridge />
       {children}
     </ClerkProvider>
+  );
+}
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  return (
+    <Suspense fallback={<>{children}</>}>
+      <RuntimeClerkProvider>{children}</RuntimeClerkProvider>
+    </Suspense>
   );
 }

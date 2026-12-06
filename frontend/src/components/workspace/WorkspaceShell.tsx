@@ -77,7 +77,14 @@ function getSectionTitle(pathname: string) {
   return "Data Catalog";
 }
 
-export function WorkspaceShell({ children }: { children: ReactNode }) {
+export function WorkspaceShell({
+  children,
+  clerkEnabled = false,
+}: {
+  children: ReactNode;
+  clerkEnabled?: boolean;
+}) {
+  const isClerkEnabled = clerkEnabled || CLERK_ENABLED;
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -373,7 +380,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
                 <span className="h-1.5 w-1.5 rounded-full bg-[#10B981]" />
                 DuckDB + Parquet
               </span>
-              {CLERK_ENABLED && <ClerkWorkspaceUser />}
+              {isClerkEnabled && <ClerkWorkspaceUser />}
             </div>
 
             <div className="flex items-center gap-3 px-0.5 text-[11px] font-medium text-[#94A3B8]">
@@ -403,7 +410,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
             >
               <span className="h-2 w-2 rounded-full bg-[#10B981]" />
             </span>
-            {CLERK_ENABLED && <ClerkWorkspaceUser />}
+            {isClerkEnabled && <ClerkWorkspaceUser />}
           </>
         )}
       </div>
@@ -522,7 +529,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
               <span>Homepage</span>
             </Link>
 
-            {CLERK_ENABLED && (
+            {isClerkEnabled && (
               <div className="md:hidden">
                 <ClerkWorkspaceUser />
               </div>

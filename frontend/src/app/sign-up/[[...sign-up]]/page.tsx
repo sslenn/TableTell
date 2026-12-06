@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
+import { connection } from "next/server";
 import { AuthSplitLayout } from "@/components/auth/AuthSplitLayout";
+import { getServerClerkPublishableKey } from "@/lib/clerkConfig";
 
 export const metadata: Metadata = {
   title: "Create Account — TableTell",
@@ -7,12 +10,18 @@ export const metadata: Metadata = {
     "Create your TableTell account for local DuckDB analytics and automated data quality.",
 };
 
-const hasClerkPublishableKey = Boolean(
-  process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY?.trim()
-);
+async function RuntimeSignUp() {
+  await connection();
+  const hasClerkPublishableKey = Boolean(getServerClerkPublishableKey());
+  return (
+    <AuthSplitLayout mode="sign-up" hasClerkKey={hasClerkPublishableKey} />
+  );
+}
 
 export default function SignUpPage() {
   return (
-    <AuthSplitLayout mode="sign-up" hasClerkKey={hasClerkPublishableKey} />
+    <Suspense fallback={null}>
+      <RuntimeSignUp />
+    </Suspense>
   );
 }

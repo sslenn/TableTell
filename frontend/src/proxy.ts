@@ -1,30 +1,42 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
-
-const hasClerkKeys = Boolean(
-  process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY?.trim() &&
-    process.env.CLERK_SECRET_KEY?.trim()
-);
+import {
+  getServerClerkPublishableKey,
+  getServerClerkSecretKey,
+} from "@/lib/clerkConfig";
 
 const isProtectedRoute = createRouteMatcher([
   "/datasets(.*)",
   "/audit(.*)",
+  "/quality(.*)",
   "/studio(.*)",
 ]);
 
-const clerkHandler = clerkMiddleware(async (auth, req) => {
-  if (isProtectedRoute(req)) {
-    await auth.protect();
-  }
-});
-
 export default function proxy(
   request: NextRequest,
-  event: Parameters<typeof clerkHandler>[1]
+  event: NextFetchEvent
 ) {
-  if (!hasClerkKeys) {
+  const publishableKey = getServerClerkPublishableKey();
+  const secretKey = getServerClerkSecretKey();
+
+  if (!publishableKey || !secretKey) {
     return NextResponse.next();
   }
+
+  const clerkHandler = clerkMiddleware(
+    async (auth, req) => {
+      if (isProtectedRoute(req)) {
+        await auth.protect();
+      }
+    },
+    {
+      publishableKey,
+      secretKey,
+      signInUrl: "/sign-in",
+      signUpUrl: "/sign-up",
+    }
+  );
+
   return clerkHandler(request, event);
 }
 
